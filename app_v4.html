@@ -1,0 +1,2865 @@
+<meta charset="UTF-8">
+<script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyD35E-qA9N9BQrUFybsQ1pxexiL8VtgKQE&libraries=places&language=ko&callback=initMaps" async defer></script>
+<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif; }
+.app { max-width: 390px; margin: 0 auto; background: #f2f2f7; min-height: 900px; border-radius: 44px; overflow: hidden; border: 1px solid var(--color-border-tertiary); position: relative; }
+.statusbar {
+  background: #000;
+  color: #fff;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px 10px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+  position: relative;
+}
+.statusbar-dynamic-island {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 120px;
+  height: 34px;
+  background: #000;
+  border-radius: 20px;
+  border: 2px solid #1a1a1a;
+}
+.navbar { background: rgba(0,0,0,0.92); backdrop-filter: blur(20px); padding: 0; display: flex; justify-content: space-around; align-items: center; height: 82px; border-top: 0.5px solid #333; position: absolute; bottom: 0; left: 0; right: 0; }
+.nav-item { display: flex; flex-direction: column; align-items: center; gap: 4px; color: #8e8e93; font-size: 10px; cursor: pointer; padding: 8px 16px; transition: color 0.2s; }
+.nav-item.active { color: #fff; }
+.nav-icon { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; }
+
+.screen { display: none; padding: 0 0 90px; }
+.screen.active { display: block; }
+
+/* TICKET screen */
+.ticket-header { background: #000; padding: 20px 20px 24px; color: white; }
+.ticket-title { font-size: 13px; color: #8e8e93; margin-bottom: 4px; letter-spacing: 0.3px; }
+.ticket-flight { font-size: 28px; font-weight: 600; letter-spacing: -0.5px; }
+.ticket-card { margin: -16px 16px 0; background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 8px 32px rgba(0,0,0,0.18); }
+.ticket-top { padding: 20px; background: #1c1c1e; color: white; }
+.airport-row { display: flex; align-items: center; justify-content: space-between; }
+.airport-code { font-size: 36px; font-weight: 700; letter-spacing: -1px; }
+.flight-line { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0 12px; }
+.plane-svg { width: 28px; fill: #fff; }
+.fl-line { width: 100%; height: 0.5px; background: #555; position: relative; }
+.fl-dot { position: absolute; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: #007aff; }
+.airport-name { font-size: 11px; color: #8e8e93; margin-top: 4px; }
+.time-row { display: flex; justify-content: space-between; margin-top: 12px; }
+.time-block { display: flex; flex-direction: column; }
+.time-val { font-size: 18px; font-weight: 600; }
+.time-label { font-size: 11px; color: #8e8e93; }
+.ticket-divider { display: flex; align-items: center; position: relative; padding: 0 20px; background: #f2f2f7; }
+.divider-line { flex: 1; height: 0.5px; background: #c6c6c8; }
+.ticket-body { padding: 16px 20px; }
+.info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.info-item { }
+.info-label { font-size: 11px; color: #8e8e93; letter-spacing: 0.2px; margin-bottom: 3px; }
+.info-value { font-size: 14px; font-weight: 500; color: #1c1c1e; }
+.barcode { width: 100%; height: 56px; background: repeating-linear-gradient(90deg, #1c1c1e 0px, #1c1c1e 2px, #fff 2px, #fff 4px); border-radius: 4px; margin-top: 16px; opacity: 0.85; }
+
+/* LIVE TRACKER */
+.live-header { background: #000; padding: 20px; color: #fff; }
+.live-title { font-size: 22px; font-weight: 600; margin-bottom: 2px; }
+.live-sub { font-size: 13px; color: #8e8e93; }
+.map-card { margin: 16px; background: #1c1c1e; border-radius: 16px; overflow: hidden; }
+.map-svg-wrap { width: 100%; }
+.stat-row { display: flex; gap: 10px; margin: 0 16px 16px; }
+.stat-card { flex: 1; background: #fff; border-radius: 14px; padding: 14px; }
+.stat-val { font-size: 22px; font-weight: 600; color: #1c1c1e; }
+.stat-lbl { font-size: 11px; color: #8e8e93; margin-top: 2px; }
+.eta-card { margin: 0 16px 16px; background: #007aff; border-radius: 14px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; color: #fff; }
+.eta-label { font-size: 13px; opacity: 0.8; }
+.eta-time { font-size: 24px; font-weight: 700; }
+.progress-wrap { margin: 0 16px 16px; background: #fff; border-radius: 14px; padding: 16px; }
+.progress-label { display: flex; justify-content: space-between; font-size: 12px; color: #8e8e93; margin-bottom: 8px; }
+.progress-bar { height: 6px; background: #e5e5ea; border-radius: 3px; position: relative; overflow: visible; }
+.progress-fill { height: 100%; width: 62%; background: #007aff; border-radius: 3px; position: relative; }
+.progress-plane { position: absolute; right: -10px; top: -7px; font-size: 18px; }
+
+/* EXPLORE */
+.explore-header { background: #000; padding: 20px 20px 60px; color: #fff; }
+.search-bar { background: rgba(255,255,255,0.12); border-radius: 12px; padding: 10px 14px; display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.search-bar input { background: none; border: none; color: #fff; font-size: 14px; width: 100%; outline: none; }
+.search-bar input::placeholder { color: rgba(255,255,255,0.4); }
+.dest-card { margin: -36px 16px 0; background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.12); }
+.dest-name { font-size: 17px; font-weight: 600; color: #1c1c1e; }
+.dest-sub { font-size: 12px; color: #8e8e93; margin-top: 2px; }
+.chips { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.chip { background: #f2f2f7; border-radius: 20px; padding: 6px 12px; font-size: 12px; color: #1c1c1e; cursor: pointer; }
+.chip.active { background: #007aff; color: #fff; }
+.section-title { font-size: 17px; font-weight: 600; color: #1c1c1e; margin: 20px 16px 10px; }
+.poi-list { margin: 0 16px; display: flex; flex-direction: column; gap: 10px; }
+.poi-card { background: #fff; border-radius: 16px; overflow: hidden; display: flex; align-items: stretch; gap: 0; box-shadow: 0 1px 4px rgba(0,0,0,0.07); cursor: pointer; }
+.poi-thumb { width: 90px; height: 90px; flex-shrink: 0; background: #e5e5ea center/cover no-repeat; display: flex; align-items: center; justify-content: center; font-size: 28px; position: relative; }
+.poi-thumb-rank { position: absolute; top: 6px; left: 6px; background: rgba(0,0,0,0.6); color: #fff; font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 6px; }
+.poi-info { flex: 1; padding: 12px 12px 10px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.poi-name { font-size: 13.5px; font-weight: 600; color: #1c1c1e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.poi-meta { font-size: 11px; color: #8e8e93; margin-top: 2px; }
+.poi-rating { font-size: 11.5px; color: #ff9500; font-weight: 700; margin-top: 5px; }
+.poi-tag { font-size: 10px; background: #e8f4fd; color: #0066cc; border-radius: 5px; padding: 2px 7px; margin-top: 4px; display: inline-block; font-weight: 600; }
+.ai-card { margin: 16px; background: linear-gradient(135deg, #0d47a1, #1565c0); border-radius: 16px; padding: 18px; color: #fff; }
+.ai-label { font-size: 11px; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+.ai-text { font-size: 14px; line-height: 1.5; opacity: 0.95; }
+.ai-btn { margin-top: 12px; background: rgba(255,255,255,0.2); border: none; color: #fff; font-size: 13px; padding: 8px 16px; border-radius: 10px; cursor: pointer; }
+
+/* MEMORIES */
+.mem-header { background: #000; padding: 20px; color: #fff; }
+.mem-title { font-size: 22px; font-weight: 600; }
+.trip-card { margin: 16px 16px 0; background: #fff; border-radius: 20px; overflow: hidden; }
+.trip-img { width: 100%; height: 160px; object-fit: cover; background: #1c1c1e; display: flex; align-items: flex-end; padding: 14px; position: relative; }
+.trip-gradient { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.7), transparent); }
+.trip-overlay { position: relative; color: #fff; }
+.trip-dest { font-size: 20px; font-weight: 700; }
+.trip-date { font-size: 12px; opacity: 0.8; }
+.trip-body { padding: 16px; }
+.photo-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3px; }
+.photo-cell { aspect-ratio: 1; background: #e5e5ea; border-radius: 4px; overflow: hidden; }
+.photo-placeholder { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+.trip-stats { display: flex; gap: 16px; margin-top: 12px; padding-top: 12px; border-top: 0.5px solid #e5e5ea; }
+.trip-stat { font-size: 12px; color: #8e8e93; }
+.trip-stat span { color: #1c1c1e; font-weight: 500; }
+.scan-btn { margin: 16px; background: #007aff; border-radius: 16px; padding: 16px; display: flex; align-items: center; justify-content: center; gap: 10px; color: #fff; font-size: 15px; font-weight: 500; cursor: pointer; border: none; width: calc(100% - 32px); }
+
+/* ── 기록 탭 티켓 슬라이더 ── */
+.mem-screen-wrap { background: #0a0a0f; min-height: 100%; padding-bottom: 100px; }
+.mem-top-header { padding: 20px 20px 16px; color: #fff; }
+.mem-top-header h2 { font-size: 24px; font-weight: 700; letter-spacing: -0.5px; margin: 0 0 3px; }
+.mem-top-header p { font-size: 13px; color: rgba(255,255,255,0.4); margin: 0; }
+
+/* 티켓 슬라이더 */
+.ticket-slider-section { padding: 0 0 8px; }
+.ticket-slider-label { font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.35); letter-spacing: 1px; padding: 0 20px 12px; }
+.ticket-slider { display: flex; gap: 14px; padding: 4px 20px 20px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.ticket-slider::-webkit-scrollbar { display: none; }
+
+/* 개별 티켓 카드 (세로형 portrait) */
+.mem-ticket { flex-shrink: 0; width: 248px; border-radius: 20px; overflow: visible; scroll-snap-align: start; cursor: pointer; position: relative; transition: transform 0.18s, box-shadow 0.18s; filter: drop-shadow(0 10px 36px rgba(0,0,0,0.55)); }
+.mem-ticket:active { transform: scale(0.96); }
+.mem-ticket-inner { border-radius: 20px; overflow: hidden; }
+
+/* 국기 배경 영역 (세로로 넉넉하게) */
+.tkt-flag-bg { width: 100%; height: 210px; position: relative; overflow: hidden; }
+.tkt-flag-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.42); }
+
+/* 국기 영역 내부 컨텐츠 (flex 세로 배치) */
+.tkt-flag-content { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 12px 12px 10px; }
+.tkt-airline-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: auto; }
+.tkt-airline-name { font-size: 8px; font-weight: 800; color: rgba(255,255,255,0.8); letter-spacing: 1.2px; }
+.tkt-plane-icon { font-size: 14px; }
+/* route-main: 좌공항블록 · 가운데라인 · 우공항블록 */
+.tkt-route-main { display: flex; align-items: center; margin-bottom: 0; }
+/* 공항 블록 너비 고정: (전체 - 패딩 - 가운데) / 2 */
+.tkt-airport-block { width: 80px; flex-shrink: 0; display: flex; flex-direction: column; gap: 3px; overflow: hidden; }
+.tkt-airport-block.right { align-items: flex-end; text-align: right; }
+.tkt-iata { font-size: 36px; font-weight: 800; color: #fff; letter-spacing: -1.5px; line-height: 1; text-shadow: 0 2px 14px rgba(0,0,0,0.5); }
+.tkt-city-sub { font-size: 8px; color: rgba(255,255,255,0.65); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tkt-time-val { font-size: 12px; font-weight: 700; color: rgba(255,255,255,0.9); letter-spacing: -0.3px; }
+/* 가운데 라인: flex:1로 남은 공간 채움 */
+.tkt-route-center { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; min-width: 0; }
+.tkt-route-line { display: flex; align-items: center; gap: 3px; width: 100%; justify-content: center; }
+.tkt-route-dot { width: 4px; height: 4px; border-radius: 50%; background: rgba(255,255,255,0.5); flex-shrink: 0; }
+.tkt-route-dash-line { flex: 1; max-width: 24px; height: 1px; background: rgba(255,255,255,0.4); }
+.tkt-duration { font-size: 7.5px; color: rgba(255,255,255,0.55); font-weight: 600; letter-spacing: 0.2px; white-space: nowrap; }
+
+/* 절취선 (구멍 + 점선) */
+.tkt-tear-line { display: flex; align-items: center; background: #f0f0f5; position: relative; z-index: 1; }
+.tkt-tear-circle { width: 20px; height: 20px; border-radius: 50%; background: #0a0a0f; flex-shrink: 0; }
+.tkt-tear-circle.left { margin-left: -10px; }
+.tkt-tear-circle.right { margin-right: -10px; }
+.tkt-tear-dash { flex: 1; border-top: 2px dashed #C0C2CC; margin: 0 4px; }
+
+/* 스텁 (하단 흰 부분) */
+.tkt-body { background: #fff; padding: 0; }
+.tkt-passenger-row { padding: 12px 16px 8px; border-bottom: 0.5px solid #f0f0f5; }
+.tkt-passenger-name { font-size: 13px; font-weight: 800; color: #1a1a2e; letter-spacing: 0.3px; }
+.tkt-passenger-label { font-size: 7.5px; font-weight: 700; color: rgba(0,0,0,0.28); letter-spacing: 0.8px; margin-bottom: 3px; }
+.tkt-info-row { padding: 10px 16px 10px; display: flex; justify-content: space-between; border-bottom: 0.5px solid #f0f0f5; }
+.tkt-info-item { display: flex; flex-direction: column; gap: 3px; }
+.tkt-info-label { font-size: 7.5px; font-weight: 700; color: rgba(0,0,0,0.28); letter-spacing: 0.8px; }
+.tkt-info-val { font-size: 13px; font-weight: 800; color: #1a1a2e; }
+.tkt-barcode-row { padding: 10px 16px 12px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.tkt-barcode { width: 100%; height: 36px; background: repeating-linear-gradient(90deg,#1a1a2e 0,#1a1a2e 2px,#fff 2px,#fff 5px); border-radius: 3px; opacity: 0.8; }
+.tkt-barcode-num { font-size: 7.5px; letter-spacing: 0.18em; color: rgba(0,0,0,0.3); font-weight: 600; }
+
+/* 슬라이더 인디케이터 점 */
+.slider-dots { display: flex; justify-content: center; gap: 5px; padding: 0 0 16px; }
+.slider-dot { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,0.2); transition: all 0.25s; }
+.slider-dot.active { background: #fff; width: 16px; border-radius: 3px; }
+
+/* ── 티켓 뜯기 모달 오버레이 ── */
+#ticket-tear-overlay {
+  display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0,0,0,0.88); z-index: 300; border-radius: 44px; overflow: hidden;
+  pointer-events: none; backdrop-filter: blur(4px);
+}
+#ticket-tear-overlay.open { display: flex; align-items: center; justify-content: center; pointer-events: all; }
+
+/* 절취선 뜯기 스테이지 */
+#tearStage {
+  position: relative; display: flex; flex-direction: column; align-items: center;
+}
+/* 윗 조각 래퍼 (절취선 위) */
+#tearTopWrap {
+  overflow: hidden; position: relative; border-radius: 20px 20px 0 0;
+  transition: transform 0.52s cubic-bezier(0.55,0,0.7,1), opacity 0.5s;
+  transform-origin: bottom center;
+}
+/* 아래 조각 래퍼 (절취선 아래 = 스텁) */
+#tearBotWrap {
+  overflow: hidden; position: relative; border-radius: 0 0 20px 20px;
+  transition: transform 0.52s cubic-bezier(0.55,0,0.7,1) 0.05s, opacity 0.5s 0.05s;
+  transform-origin: top center;
+}
+#tearTopWrap .tear-ticket-clone,
+#tearBotWrap .tear-ticket-clone { position: absolute; left: 0; }
+
+/* 뜯기 실행 */
+#tearTopWrap.tearing { transform: translateY(-130%) rotate(-5deg); opacity: 0; }
+#tearBotWrap.tearing { transform: translateY(130%) rotate(4deg); opacity: 0; }
+
+/* 절취선 글로우 (뜯기 직전) */
+@keyframes tearLinePulse {
+  0%   { border-color: #C0C2CC; }
+  40%  { border-color: rgba(255,180,60,0.9); box-shadow: 0 0 8px rgba(255,160,40,0.6); }
+  100% { border-color: rgba(255,140,40,1); }
+}
+.tkt-tear-dash.glowing { animation: tearLinePulse 0.28s ease forwards; }
+
+/* 편지(사진) 패널 */
+.letter-panel {
+  position: absolute; inset: 0;
+  background: #0a0a0f;
+  transform: scale(0.85); opacity: 0;
+  transition: transform 0.5s cubic-bezier(0.34,1.56,0.64,1) 0.45s, opacity 0.4s 0.45s;
+  border-radius: 44px; overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.letter-panel.visible { transform: scale(1); opacity: 1; }
+
+.letter-header {
+  padding: 50px 20px 16px; display: flex; align-items: center; gap: 12px;
+  background: rgba(0,0,0,0.9); backdrop-filter: blur(20px);
+  border-bottom: 0.5px solid rgba(255,255,255,0.06); flex-shrink: 0;
+}
+.letter-back-btn {
+  width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.08);
+  border: 0.5px solid rgba(255,255,255,0.1); display: flex; align-items: center;
+  justify-content: center; cursor: pointer; flex-shrink: 0;
+}
+.letter-dest { font-size: 17px; font-weight: 700; color: #fff; margin: 0; }
+.letter-date { font-size: 11px; color: rgba(255,255,255,0.4); margin: 2px 0 0; }
+.letter-body { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+
+/* 편지 사진 그리드 */
+.letter-photo-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+}
+.letter-photo-cell {
+  border-radius: 14px; overflow: hidden; aspect-ratio: 1;
+  background: #1a1a2e; display: flex; align-items: center; justify-content: center;
+  font-size: 40px; position: relative;
+  animation: photoIn 0.4s ease both;
+}
+@keyframes photoIn {
+  from { opacity: 0; transform: scale(0.85) translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.letter-photo-cell:nth-child(1) { animation-delay: 0.5s; }
+.letter-photo-cell:nth-child(2) { animation-delay: 0.58s; }
+.letter-photo-cell:nth-child(3) { animation-delay: 0.66s; }
+.letter-photo-cell:nth-child(4) { animation-delay: 0.74s; }
+.letter-photo-full {
+  grid-column: 1/-1; border-radius: 14px; overflow: hidden; height: 160px;
+  background: #1a1a2e; display: flex; align-items: center; justify-content: center;
+  font-size: 60px; animation: photoIn 0.4s 0.45s ease both;
+}
+.letter-memo {
+  background: rgba(255,255,255,0.04); border: 0.5px solid rgba(255,255,255,0.08);
+  border-radius: 16px; padding: 16px;
+  animation: photoIn 0.4s 0.82s ease both;
+}
+.letter-memo-text { font-size: 13px; color: rgba(255,255,255,0.7); line-height: 1.7; margin: 0; }
+.letter-stats-row { display: flex; gap: 8px; animation: photoIn 0.4s 0.9s ease both; }
+.letter-stat-chip {
+  flex: 1; background: rgba(255,255,255,0.05); border-radius: 14px; padding: 12px;
+  text-align: center;
+}
+.letter-stat-num { font-size: 18px; font-weight: 700; color: #fff; }
+.letter-stat-lbl { font-size: 10px; color: rgba(255,255,255,0.4); margin-top: 2px; }
+
+/* 힌트 텍스트 (티켓 위) */
+.swipe-hint { text-align: center; font-size: 11px; color: rgba(255,255,255,0.25); padding: 4px 0 8px; letter-spacing: 0.2px; }
+.tap-hint { text-align: center; font-size: 10px; color: rgba(255,255,255,0.2); padding-bottom: 4px; }
+
+/* (tear CSS는 위 #tearTopWrap/#tearBotWrap에 통합) */
+
+/* Live Tracker Dark Theme */
+.tracker-dark{background:#0d1117;width:100%;min-height:100%;border-radius:44px 44px 0 0;overflow:hidden;border:1px solid rgba(255,255,255,0.08);padding-bottom:100px;}
+.tk-header{background:#0d1117;padding:20px 20px 14px;color:#fff;border-bottom:0.5px solid rgba(255,255,255,0.06)}
+.tk-flight-num{font-size:12px;color:#636366;letter-spacing:0.8px;margin-bottom:3px}
+.tk-flight-route{font-size:21px;font-weight:600;letter-spacing:-0.3px}
+.tk-status-pill{display:inline-flex;align-items:center;gap:5px;background:rgba(48,209,88,0.12);border:0.5px solid rgba(48,209,88,0.35);border-radius:20px;padding:3px 10px;font-size:11px;color:#30d158;margin-top:7px}
+.tk-pulse{width:6px;height:6px;border-radius:50%;background:#30d158;animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+.tk-map-wrap{position:relative;width:100%;height:340px;background:#050d1a;overflow:hidden}
+#mapSvg{width:100%;height:340px;display:block}
+.tk-map-hud{position:absolute;top:10px;left:10px;display:flex;flex-direction:column;gap:5px;pointer-events:none}
+.tk-hud-badge{background:rgba(0,0,0,0.72);border:0.5px solid rgba(255,255,255,0.12);border-radius:8px;padding:4px 9px;color:#fff;font-size:11px}
+.tk-hud-badge b{color:#60a5fa}
+.tk-map-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#636366;font-size:13px;background:#050d1a}
+.tk-info{padding:14px;display:flex;flex-direction:column;gap:9px}
+.tk-stat-row{display:flex;gap:8px}
+.tk-stat-card{flex:1;background:#161b22;border-radius:13px;padding:12px 13px;border:0.5px solid rgba(255,255,255,0.06)}
+.tk-stat-val{font-size:19px;font-weight:600;color:#fff;line-height:1}
+.tk-stat-u{font-size:10px;color:#636366}
+.tk-stat-lbl{font-size:10px;color:#636366;margin-top:4px}
+.tk-prog-card{background:#161b22;border-radius:13px;padding:13px 15px;border:0.5px solid rgba(255,255,255,0.06)}
+.tk-prog-airports{display:flex;justify-content:space-between;margin-bottom:9px}
+.tk-prog-code{font-size:14px;font-weight:600;color:#fff}
+.tk-prog-t{font-size:10px;color:#636366;margin-top:1px}
+.tk-prog-bar{height:4px;background:#21262d;border-radius:2px;position:relative}
+.tk-prog-fill{height:100%;border-radius:2px;background:#3b82f6}
+.tk-prog-plane{position:absolute;top:-10px;font-size:20px;transform:translateX(-50%)}
+.tk-prog-sub{text-align:center;font-size:10px;color:#636366;margin-top:7px}
+.tk-eta-card{background:#1d4ed8;border-radius:13px;padding:13px 16px;display:flex;justify-content:space-between;align-items:center}
+.tk-eta-lbl{font-size:11px;color:rgba(255,255,255,0.65)}
+.tk-eta-time{font-size:25px;font-weight:700;color:#fff;letter-spacing:-0.5px;line-height:1.1}
+.tk-eta-sub{font-size:10px;color:rgba(255,255,255,0.5);margin-top:2px}
+.tk-ac-card{background:#161b22;border-radius:13px;padding:13px 15px;border:0.5px solid rgba(255,255,255,0.06)}
+.tk-ac-lbl{font-size:10px;color:#636366;margin-bottom:9px;letter-spacing:0.3px}
+.tk-ac-row{display:flex;justify-content:space-between}
+.tk-ac-v{font-size:13px;font-weight:500;color:#fff}
+.tk-ac-k{font-size:10px;color:#636366;margin-top:2px}
+.tk-wx-row{display:flex;gap:8px}
+.tk-wx-card{flex:1;background:#161b22;border-radius:13px;padding:12px 13px;border:0.5px solid rgba(255,255,255,0.06)}
+.tk-wx-city{font-size:10px;color:#636366}
+.tk-wx-temp{font-size:19px;font-weight:600;color:#fff;margin-top:2px}
+.tk-wx-desc{font-size:10px;color:#636366;margin-top:1px}
+
+/* ── 비행 기록 탭 ── */
+.flight-record-wrap { padding: 16px; }
+.fr-map { background: linear-gradient(135deg, #0a1628, #1a2f50); border-radius: 16px; height: 140px; position: relative; overflow: hidden; margin-bottom: 14px; }
+.fr-map-path { position: absolute; top: 50%; left: 8%; right: 8%; height: 1px; }
+.fr-dot { position: absolute; width: 8px; height: 8px; border-radius: 50%; top: 50%; transform: translateY(-50%); }
+.fr-dot-label { position: absolute; font-size: 10px; font-weight: 700; color: #fff; top: 50%; }
+.fr-plane-fly { position: absolute; top: 50%; font-size: 14px; transform: translate(-50%, -50%); }
+.fr-aircraft-card { background: rgba(255,255,255,0.04); border: 0.5px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+.fr-ac-label { font-size: 9px; font-weight: 700; color: rgba(255,255,255,0.3); letter-spacing: 1px; margin-bottom: 10px; }
+.fr-ac-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fr-ac-item { }
+.fr-ac-val { font-size: 14px; font-weight: 600; color: #fff; }
+.fr-ac-key { font-size: 9px; color: rgba(255,255,255,0.35); margin-top: 2px; }
+.fr-stats-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+.fr-stat { background: rgba(255,255,255,0.04); border: 0.5px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 12px; text-align: center; }
+.fr-stat-val { font-size: 15px; font-weight: 700; color: #fff; }
+.fr-stat-lbl { font-size: 9px; color: rgba(255,255,255,0.35); margin-top: 3px; }
+
+/* ── 사진 갤러리 탭 (애플 Photos 스타일) ── */
+.photo-tab-wrap { padding-bottom: 20px; }
+.photo-cat-bar { display: flex; gap: 6px; padding: 12px 16px 8px; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
+.photo-cat-bar::-webkit-scrollbar { display: none; }
+.photo-cat-btn { flex-shrink: 0; border: none; border-radius: 20px; padding: 5px 14px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: -apple-system, sans-serif; transition: all 0.2s; }
+.photo-cat-btn.active { background: #fff; color: #000; }
+.photo-cat-btn.inactive { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.6); }
+.photo-day-section { padding: 0 16px 4px; }
+.photo-day-label { font-size: 13px; font-weight: 700; color: #fff; padding: 12px 0 8px; letter-spacing: -0.3px; }
+.photo-day-date { font-size: 11px; color: rgba(255,255,255,0.35); font-weight: 400; }
+.photo-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2px; border-radius: 10px; overflow: hidden; }
+.photo-grid-featured { display: grid; grid-template-columns: 2fr 1fr; gap: 2px; margin-bottom: 2px; }
+.pg-cell { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: 22px; position: relative; cursor: pointer; }
+.pg-cell:active { opacity: 0.8; }
+.pg-cell-label { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 8px; color: rgba(255,255,255,0.6); font-weight: 500; }
+.pg-feat { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: 32px; cursor: pointer; border-radius: 4px; overflow: hidden; }
+.photo-empty { padding: 30px 16px; text-align: center; color: rgba(255,255,255,0.2); font-size: 13px; }
+</style>
+
+<div class="app">
+  <div style="background:#000;padding:14px 24px 8px;display:flex;justify-content:space-between;align-items:center;">
+    <span id="status-time" style="font-size:16px;font-weight:600;color:#fff;letter-spacing:-0.5px;font-family:-apple-system,BlinkMacSystemFont,sans-serif;">9:41</span>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <svg width="17" height="12" viewBox="0 0 17 12" fill="white">
+        <rect x="0" y="9" width="3" height="3" rx="0.6"/>
+        <rect x="4.5" y="6.5" width="3" height="5.5" rx="0.6"/>
+        <rect x="9" y="3.5" width="3" height="8.5" rx="0.6"/>
+        <rect x="13.5" y="0" width="3" height="12" rx="0.6"/>
+      </svg>
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="none">
+        <circle cx="8" cy="11" r="1.5" fill="white"/>
+        <path d="M4.8 8.2 Q8 5.8 11.2 8.2" stroke="white" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M1.8 5.5 Q8 1.2 14.2 5.5" stroke="white" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+      <div style="display:flex;align-items:center;">
+        <div style="width:25px;height:12px;border:1.5px solid rgba(255,255,255,0.5);border-radius:3px;padding:2px;box-sizing:border-box;">
+          <div style="width:100%;height:100%;background:#fff;border-radius:1px;"></div>
+        </div>
+        <div style="width:2px;height:5px;background:rgba(255,255,255,0.45);border-radius:0 1px 1px 0;"></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    function updateTime() {
+      const now = new Date();
+      const h = now.getHours();
+      const m = now.getMinutes().toString().padStart(2,'0');
+      const el = document.getElementById('status-time');
+      if (el) el.textContent = h + ':' + m;
+    }
+    updateTime();
+    setInterval(updateTime, 1000);
+  </script>
+
+  <!-- TICKET SCREEN -->
+  <div class="screen active" id="screen-ticket">
+    <div style="padding: 24px 20px 20px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:24px;">
+        <div>
+          <p style="font-size:13px;font-weight:600;color:rgba(0,0,0,0.3);margin-bottom:5px;margin-top:0;">안녕하세요</p>
+          <p style="font-size:26px;font-weight:700;color:#1A1A2E;letter-spacing:-0.6px;margin:0;">김지연님의 여행</p>
+        </div>
+        <div style="width:40px;height:40px;border-radius:50%;background:#4B6EFF;display:flex;align-items:center;justify-content:center;">
+          <span style="font-size:15px;font-weight:700;color:#fff;">지</span>
+        </div>
+      </div>
+
+      <!-- 메인 티켓 -->
+      <div style="background:#fff;border-radius:20px;overflow:hidden;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,0.06),0 0 0 0.5px rgba(0,0,0,0.05);cursor:pointer;" onclick="switchScreen('live')">
+        <!-- 항공사 헤더 -->
+        <div style="background:#1A1A2E;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="width:32px;height:32px;border-radius:9px;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M22 16.5L13 12.5V5.5L11.5 2.5L10 5.5V12.5L1 16.5L2 18.5L11 17V21L9 22.5V24L11.5 23.5L14 24V22.5L12 21V17L21 18.5L22 16.5Z" fill="white" opacity="0.9"/></svg>
+            </div>
+            <div>
+              <p style="font-size:10px;font-weight:700;color:rgba(255,255,255,0.5);letter-spacing:1px;margin:0;">KOREAN AIR</p>
+              <p style="font-size:13px;font-weight:700;color:#fff;margin:0;">KE 714</p>
+            </div>
+          </div>
+          <div style="background:rgba(74,222,128,0.15);border:1px solid rgba(74,222,128,0.35);border-radius:20px;padding:4px 13px;">
+            <span style="font-size:10px;font-weight:700;color:#22C55E;letter-spacing:0.4px;">비행중</span>
+          </div>
+        </div>
+
+        <!-- 경로 -->
+        <div style="padding:22px 22px 16px;background:#fff;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">
+            <div>
+              <p style="font-size:52px;font-weight:700;color:#1A1A2E;letter-spacing:-3px;line-height:1;margin:0;">ICN</p>
+              <p style="font-size:12px;color:rgba(0,0,0,0.35);margin-top:4px;margin-bottom:0;">인천 서울</p>
+              <p style="font-size:20px;font-weight:600;color:#1A1A2E;margin-top:8px;margin-bottom:0;letter-spacing:-0.5px;">09:00</p>
+            </div>
+            <div style="flex:1;padding:0 14px;text-align:center;">
+              <p style="font-size:11px;color:rgba(0,0,0,0.28);margin-bottom:8px;margin-top:0;">2h 25m</p>
+              <div style="display:flex;align-items:center;">
+                <div style="width:5px;height:5px;border-radius:50%;background:#D1D5E8;flex-shrink:0;"></div>
+                <div style="flex:1;height:1px;background:#E8EAF0;"></div>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><path d="M22 16.5L13 12.5V5.5L11.5 2.5L10 5.5V12.5L1 16.5L2 18.5L11 17V21L9 22.5V24L11.5 23.5L14 24V22.5L12 21V17L21 18.5L22 16.5Z" fill="#4B6EFF"/></svg>
+                <div style="flex:1;height:1px;background:#E8EAF0;"></div>
+                <div style="width:5px;height:5px;border-radius:50%;background:#4B6EFF;flex-shrink:0;"></div>
+              </div>
+              <p style="font-size:11px;color:rgba(0,0,0,0.22);margin-top:8px;margin-bottom:0;">직항</p>
+            </div>
+            <div style="text-align:right;">
+              <p style="font-size:52px;font-weight:700;color:#1A1A2E;letter-spacing:-3px;line-height:1;margin:0;">NRT</p>
+              <p style="font-size:12px;color:rgba(0,0,0,0.35);margin-top:4px;margin-bottom:0;">도쿄 나리타</p>
+              <p style="font-size:20px;font-weight:600;color:#4B6EFF;margin-top:8px;margin-bottom:0;letter-spacing:-0.5px;">11:55</p>
+            </div>
+          </div>
+          <!-- 승객 정보 -->
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;padding-top:14px;border-top:1px dashed #E8EAF0;">
+            <div style="text-align:left;"><p style="font-size:9px;font-weight:600;color:rgba(0,0,0,0.3);letter-spacing:0.6px;margin-bottom:5px;margin-top:0;">승객</p><p style="font-size:12px;font-weight:700;color:#1A1A2E;margin:0;">KIM JIYEON</p></div>
+            <div style="text-align:center;"><p style="font-size:9px;font-weight:600;color:rgba(0,0,0,0.3);letter-spacing:0.6px;margin-bottom:5px;margin-top:0;">좌석</p><p style="font-size:12px;font-weight:700;color:#4B6EFF;margin:0;">14A</p></div>
+            <div style="text-align:center;"><p style="font-size:9px;font-weight:600;color:rgba(0,0,0,0.3);letter-spacing:0.6px;margin-bottom:5px;margin-top:0;">게이트</p><p style="font-size:12px;font-weight:700;color:#1A1A2E;margin:0;">A32</p></div>
+            <div style="text-align:right;"><p style="font-size:9px;font-weight:600;color:rgba(0,0,0,0.3);letter-spacing:0.6px;margin-bottom:5px;margin-top:0;">클래스</p><p style="font-size:12px;font-weight:700;color:#1A1A2E;margin:0;">ECO</p></div>
+          </div>
+        </div>
+
+        <!-- 점선 구분 -->
+        <div style="display:flex;align-items:center;background:#f2f2f7;">
+          <div style="width:22px;height:22px;border-radius:50%;background:#f2f2f7;flex-shrink:0;margin-left:-11px;"></div>
+          <div style="flex:1;border-top:1.5px dashed #D8DAE4;"></div>
+          <div style="width:22px;height:22px;border-radius:50%;background:#f2f2f7;flex-shrink:0;margin-right:-11px;"></div>
+        </div>
+
+        <!-- 바코드 -->
+        <div style="padding:16px 20px 20px;background:#fff;">
+          <div style="background:#F7F8FA;border-radius:14px;padding:14px;display:flex;flex-direction:column;align-items:center;gap:8px;">
+            <svg width="220" height="40" viewBox="0 0 220 40">
+              <rect x="0" y="0" width="3" height="40" fill="#1A1A2E"/><rect x="5" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="8" y="0" width="2" height="40" fill="#1A1A2E"/><rect x="12" y="0" width="3" height="40" fill="#1A1A2E"/><rect x="17" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="20" y="0" width="2" height="40" fill="#1A1A2E"/><rect x="24" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="27" y="0" width="3" height="40" fill="#1A1A2E"/><rect x="32" y="0" width="2" height="40" fill="#1A1A2E"/><rect x="36" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="40" y="0" width="3" height="40" fill="#1A1A2E"/><rect x="45" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="48" y="0" width="4" height="40" fill="#1A1A2E"/><rect x="54" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="57" y="0" width="2" height="40" fill="#1A1A2E"/><rect x="61" y="0" width="3" height="40" fill="#1A1A2E"/><rect x="66" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="69" y="0" width="2" height="40" fill="#1A1A2E"/><rect x="73" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="76" y="0" width="3" height="40" fill="#1A1A2E"/><rect x="81" y="0" width="2" height="40" fill="#1A1A2E"/><rect x="85" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="88" y="0" width="3" height="40" fill="#1A1A2E"/><rect x="93" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="96" y="0" width="2" height="40" fill="#1A1A2E"/><rect x="100" y="0" width="3" height="40" fill="#1A1A2E"/><rect x="105" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="108" y="0" width="4" height="40" fill="#1A1A2E"/><rect x="114" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="117" y="0" width="2" height="40" fill="#1A1A2E"/><rect x="121" y="0" width="3" height="40" fill="#1A1A2E"/><rect x="126" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="129" y="0" width="2" height="40" fill="#1A1A2E"/><rect x="133" y="0" width="3" height="40" fill="#1A1A2E"/><rect x="138" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="141" y="0" width="2" height="40" fill="#1A1A2E"/><rect x="145" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="148" y="0" width="4" height="40" fill="#1A1A2E"/><rect x="154" y="0" width="2" height="40" fill="#1A1A2E"/><rect x="158" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="161" y="0" width="3" height="40" fill="#1A1A2E"/><rect x="166" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="169" y="0" width="2" height="40" fill="#1A1A2E"/><rect x="173" y="0" width="3" height="40" fill="#1A1A2E"/><rect x="178" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="181" y="0" width="2" height="40" fill="#1A1A2E"/><rect x="185" y="0" width="3" height="40" fill="#1A1A2E"/><rect x="190" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="193" y="0" width="2" height="40" fill="#1A1A2E"/><rect x="197" y="0" width="3" height="40" fill="#1A1A2E"/><rect x="202" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="205" y="0" width="2" height="40" fill="#1A1A2E"/><rect x="209" y="0" width="3" height="40" fill="#1A1A2E"/><rect x="214" y="0" width="1" height="40" fill="#1A1A2E"/><rect x="217" y="0" width="2" height="40" fill="#1A1A2E"/>
+            </svg>
+            <p style="font-size:9px;font-weight:700;color:#1A1A2E;letter-spacing:0.15em;opacity:0.5;margin:0;">KE714 · ICN → NRT</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 다음 항공편 -->
+      <p style="font-size:11px;font-weight:700;color:rgba(0,0,0,0.3);letter-spacing:0.8px;margin-bottom:10px;">다가오는 여행</p>
+      <div style="padding:16px 18px;opacity:0.65;background:#fff;border-radius:20px;border:0px;box-shadow:0 1px 3px rgba(0,0,0,0.06),0 0 0 0.5px rgba(0,0,0,0.05);margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <span style="font-size:10px;font-weight:700;color:rgba(0,0,0,0.3);letter-spacing:0.8px;">AIR FRANCE · AF 267</span>
+          <span style="font-size:10px;font-weight:600;color:rgba(75,110,255,0.7);background:rgba(75,110,255,0.07);padding:3px 11px;border-radius:20px;">예정</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:34px;font-weight:700;color:rgba(26,26,46,0.4);letter-spacing:-1.5px;">NRT</span>
+          <span style="color:rgba(0,0,0,0.15);font-size:18px;">→</span>
+          <span style="font-size:34px;font-weight:700;color:rgba(26,26,46,0.4);letter-spacing:-1.5px;">CDG</span>
+          <span style="font-size:12px;color:rgba(0,0,0,0.25);margin-left:auto;">7월 22일 · 14:30</span>
+        </div>
+      </div>
+
+      <button class="scan-btn" style="margin:0;width:100%;" onclick="startScanner()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+        항공권 스캔하기 ↗
+      </button>
+    </div>
+  </div>
+
+  <!-- LIVE TRACKER SCREEN (from 경로 프로토타입.html) -->
+  <div class="screen" id="screen-live" style="padding: 0 !important; background: transparent;">
+    <div class="tracker-dark">
+      <div class="tk-header">
+        <div class="tk-flight-num">KOREAN AIR · KE714 · B737-8 HL8350</div>
+        <div class="tk-flight-route">서울 인천 → 도쿄 나리타</div>
+        <div class="tk-status-pill"><div class="tk-pulse"></div>실시간 비행 중 · 동해 상공</div>
+      </div>
+      <div class="tk-map-wrap">
+        <svg id="mapSvg"></svg>
+        <div class="tk-map-hud">
+          <div class="tk-hud-badge">고도 <b>35,000 ft</b></div>
+          <div class="tk-hud-badge">속도 <b>833 km/h</b></div>
+          <div class="tk-hud-badge">편서풍 <b>↗ 48 kt</b></div>
+        </div>
+        <div class="tk-map-loading" id="mapLoading">지도 로딩 중...</div>
+      </div>
+      <div class="tk-info">
+        <div class="tk-stat-row">
+          <div class="tk-stat-card"><div class="tk-stat-val">833<span class="tk-stat-u"> km/h</span></div><div class="tk-stat-lbl">대지속도</div></div>
+          <div class="tk-stat-card"><div class="tk-stat-val">344<span class="tk-stat-u"> km</span></div><div class="tk-stat-lbl">남은 거리</div></div>
+          <div class="tk-stat-card"><div class="tk-stat-val" id="pctVal">62<span class="tk-stat-u">%</span></div><div class="tk-stat-lbl">경로 완료</div></div>
+        </div>
+        <div class="tk-prog-card">
+          <div class="tk-prog-airports">
+            <div><div class="tk-prog-code">ICN</div><div class="tk-prog-t">09:30 출발</div></div>
+            <div style="text-align:right"><div class="tk-prog-code">NRT</div><div class="tk-prog-t">11:55 도착</div></div>
+          </div>
+          <div class="tk-prog-bar">
+            <div class="tk-prog-fill" id="progFill" style="width:62%"></div>
+            <div class="tk-prog-plane" id="progPlane" style="left:62%">✈</div>
+          </div>
+          <div class="tk-prog-sub">전체 910 km 중 566 km 이동</div>
+        </div>
+        <div class="tk-eta-card">
+          <div><div class="tk-eta-lbl">도착 예정</div><div class="tk-eta-time">11:55</div><div class="tk-eta-sub">나리타 국제공항 T1</div></div>
+          <div style="text-align:right"><div class="tk-eta-lbl">남은 시간</div><div class="tk-eta-time" id="remTime">52분</div></div>
+        </div>
+        <div class="tk-ac-card">
+          <div class="tk-ac-lbl">기체 정보</div>
+          <div class="tk-ac-row">
+            <div><div class="tk-ac-v">Boeing 737-8</div><div class="tk-ac-k">기종</div></div>
+            <div><div class="tk-ac-v">HL8350</div><div class="tk-ac-k">등록번호</div></div>
+            <div><div class="tk-ac-v">2019년식</div><div class="tk-ac-k">제조연도</div></div>
+            <div><div class="tk-ac-v">189석</div><div class="tk-ac-k">좌석수</div></div>
+          </div>
+        </div>
+        <div id="wx-flight-container"><div class="tk-wx-row"><div class="tk-wx-card"><div class="tk-wx-city">날씨 로딩 중...</div><div class="tk-wx-temp">--°</div><div class="tk-wx-desc">잠시만 기다려주세요</div></div><div class="tk-wx-card"><div class="tk-wx-city">날씨 로딩 중...</div><div class="tk-wx-temp">--°</div><div class="tk-wx-desc">잠시만 기다려주세요</div></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXPLORE SCREEN -->
+  <div class="screen" id="screen-explore">
+    <div class="explore-header">
+      <div style="font-size:22px;font-weight:600;color:#fff;margin-bottom:14px;">도쿄 탐험하기</div>
+      <div class="search-bar">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input id="explore-search-input" type="text" placeholder="구글 검색... '도쿄 날씨'" style="background:none;border:none;color:#fff;font-size:14px;width:100%;outline:none;" onkeypress="if(event.key==='Enter'&&this.value.trim()){window.open('https://www.google.com/search?q='+encodeURIComponent(this.value.trim()),'_blank');this.value=''}">
+      </div>
+    </div>
+    <div id="search-results-container" style="display:none;padding:0 20px 14px;flex-direction:column;gap:8px;"></div>
+    <div class="dest-card">
+      <div class="dest-name">Tokyo, Japan</div>
+      <div class="dest-sub">3월 15일 – 3월 20일 · 5박 6일</div>
+      <div class="chips">
+        <div class="chip active" onclick="selectExploreChip(this,'tourist_attraction','인기 장소')">전체</div>
+        <div class="chip" onclick="selectExploreChip(this,'tourist_attraction','관광지')">관광지</div>
+        <div class="chip" onclick="selectExploreChip(this,'restaurant','맛집')">맛집</div>
+        <div class="chip" onclick="selectExploreChip(this,'shopping_mall','쇼핑')">쇼핑</div>
+        <div class="chip" onclick="selectExploreChip(this,'lodging','숙소')">숙소</div>
+      </div>
+    </div>
+    <div class="ai-card">
+      <div class="ai-label">AI 여행 플래너</div>
+      <div class="ai-text">"혼자 도쿄 여행이시군요. 신주쿠→아사쿠사→시부야 동선으로 이동 효율 최적화된 3일 코스를 추천드려요."</div>
+      <button class="ai-btn" onclick="showPlanner()">동선 보기 ↗</button>
+    </div>
+    <div class="section-title" id="explore-section-title">인기 장소</div>
+    <div class="poi-list" id="explore-poi-list">
+      <div style="padding:32px 0;text-align:center;color:#8e8e93;font-size:13px;">장소 불러오는 중...</div>
+    </div>
+  </div>
+
+  <!-- MEMORIES SCREEN -->
+  <div class="screen" id="screen-mem" style="padding:0!important;">
+    <div class="mem-screen-wrap">
+      <!-- 헤더 -->
+      <div class="mem-top-header">
+        <h2>여행 기록</h2>
+        <p>3번의 여행 · 총 12일</p>
+      </div>
+
+      <!-- 티켓 슬라이더 -->
+      <div class="ticket-slider-section">
+        <div class="ticket-slider-label">MY TICKETS</div>
+        <div class="swipe-hint">← 옆으로 밀어서 티켓 보기 →</div>
+        <div class="ticket-slider" id="ticketSlider">
+
+          <!-- 티켓 1: 일본 (히노마루) -->
+          <div class="mem-ticket" onclick="openTicket(0)">
+            <div class="mem-ticket-inner">
+              <div class="tkt-flag-bg">
+                <svg width="248" height="210" viewBox="0 0 248 210" style="display:block;position:absolute;inset:0;">
+                  <rect width="248" height="210" fill="#fff"/>
+                  <circle cx="124" cy="105" r="62" fill="#BC002D"/>
+                </svg>
+                <div class="tkt-flag-overlay"></div>
+                <div class="tkt-flag-content">
+                  <div class="tkt-airline-row">
+                    <span class="tkt-airline-name">KOREAN AIR · KE714</span>
+                    <span class="tkt-plane-icon">✈</span>
+                  </div>
+                  <div class="tkt-route-main">
+                    <div class="tkt-airport-block">
+                      <div class="tkt-iata">ICN</div>
+                      <div class="tkt-city-sub">서울 인천</div>
+                      <div class="tkt-time-val">09:00</div>
+                    </div>
+                    <div class="tkt-route-center">
+                      <div class="tkt-route-line">
+                        <div class="tkt-route-dot"></div>
+                        <div class="tkt-route-dash-line"></div>
+                        <div style="font-size:14px;color:rgba(255,255,255,0.8);">✈</div>
+                        <div class="tkt-route-dash-line"></div>
+                        <div class="tkt-route-dot" style="background:#fff;"></div>
+                      </div>
+                      <div class="tkt-duration">2h 25m · 직항</div>
+                    </div>
+                    <div class="tkt-airport-block right">
+                      <div class="tkt-iata">NRT</div>
+                      <div class="tkt-city-sub">도쿄 나리타</div>
+                      <div class="tkt-time-val">11:55</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="tkt-tear-line"><div class="tkt-tear-circle left"></div><div class="tkt-tear-dash"></div><div class="tkt-tear-circle right"></div></div>
+              <div class="tkt-body">
+                <div class="tkt-passenger-row">
+                  <div class="tkt-passenger-label">PASSENGER NAME</div>
+                  <div class="tkt-passenger-name">KIM JIYEON</div>
+                </div>
+                <div class="tkt-info-row">
+                  <div class="tkt-info-item"><div class="tkt-info-label">DATE</div><div class="tkt-info-val">25 DEC 2025</div></div>
+                  <div class="tkt-info-item"><div class="tkt-info-label">SEAT</div><div class="tkt-info-val" style="color:#BC002D;">14A</div></div>
+                  <div class="tkt-info-item"><div class="tkt-info-label">GATE</div><div class="tkt-info-val">A32</div></div>
+                  <div class="tkt-info-item"><div class="tkt-info-label">CLASS</div><div class="tkt-info-val">ECO</div></div>
+                </div>
+                <div class="tkt-barcode-row">
+                  <div class="tkt-barcode"></div>
+                  <div class="tkt-barcode-num">KE714 · ICN–NRT · 25DEC2025</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 티켓 2: 프랑스 (삼색기) -->
+          <div class="mem-ticket" onclick="openTicket(1)">
+            <div class="mem-ticket-inner">
+              <div class="tkt-flag-bg">
+                <svg width="248" height="210" viewBox="0 0 248 210" style="display:block;position:absolute;inset:0;">
+                  <rect width="248" height="210" fill="#ED2939"/>
+                  <rect width="166" height="210" fill="#fff"/>
+                  <rect width="83" height="210" fill="#002395"/>
+                </svg>
+                <div class="tkt-flag-overlay"></div>
+                <div class="tkt-flag-content">
+                  <div class="tkt-airline-row">
+                    <span class="tkt-airline-name">AIR FRANCE · AF267</span>
+                    <span class="tkt-plane-icon">✈</span>
+                  </div>
+                  <div class="tkt-route-main">
+                    <div class="tkt-airport-block">
+                      <div class="tkt-iata">NRT</div>
+                      <div class="tkt-city-sub">도쿄 나리타</div>
+                      <div class="tkt-time-val">14:30</div>
+                    </div>
+                    <div class="tkt-route-center">
+                      <div class="tkt-route-line">
+                        <div class="tkt-route-dot"></div>
+                        <div class="tkt-route-dash-line"></div>
+                        <div style="font-size:14px;color:rgba(255,255,255,0.8);">✈</div>
+                        <div class="tkt-route-dash-line"></div>
+                        <div class="tkt-route-dot" style="background:#fff;"></div>
+                      </div>
+                      <div class="tkt-duration">14h 05m · 직항</div>
+                    </div>
+                    <div class="tkt-airport-block right">
+                      <div class="tkt-iata">CDG</div>
+                      <div class="tkt-city-sub">파리 샤를드골</div>
+                      <div class="tkt-time-val">19:35</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="tkt-tear-line"><div class="tkt-tear-circle left"></div><div class="tkt-tear-dash"></div><div class="tkt-tear-circle right"></div></div>
+              <div class="tkt-body">
+                <div class="tkt-passenger-row">
+                  <div class="tkt-passenger-label">PASSENGER NAME</div>
+                  <div class="tkt-passenger-name">KIM JIYEON</div>
+                </div>
+                <div class="tkt-info-row">
+                  <div class="tkt-info-item"><div class="tkt-info-label">DATE</div><div class="tkt-info-val">22 JUL 2025</div></div>
+                  <div class="tkt-info-item"><div class="tkt-info-label">SEAT</div><div class="tkt-info-val" style="color:#002395;">22C</div></div>
+                  <div class="tkt-info-item"><div class="tkt-info-label">GATE</div><div class="tkt-info-val">B18</div></div>
+                  <div class="tkt-info-item"><div class="tkt-info-label">CLASS</div><div class="tkt-info-val">ECO</div></div>
+                </div>
+                <div class="tkt-barcode-row">
+                  <div class="tkt-barcode"></div>
+                  <div class="tkt-barcode-num">AF267 · NRT–CDG · 22JUL2025</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 티켓 3: 미국 (성조기) -->
+          <div class="mem-ticket" onclick="openTicket(2)">
+            <div class="mem-ticket-inner">
+              <div class="tkt-flag-bg">
+                <svg width="248" height="210" viewBox="0 0 248 210" style="display:block;position:absolute;inset:0;">
+                  <rect width="248" height="210" fill="#B22234"/>
+                  <rect y="16.1" width="248" height="16.2" fill="#fff"/>
+                  <rect y="48.5" width="248" height="16.2" fill="#fff"/>
+                  <rect y="80.8" width="248" height="16.2" fill="#fff"/>
+                  <rect y="113.1" width="248" height="16.2" fill="#fff"/>
+                  <rect y="145.4" width="248" height="16.2" fill="#fff"/>
+                  <rect y="177.7" width="248" height="16.2" fill="#fff"/>
+                  <rect width="99" height="113" fill="#3C3B6E"/>
+                </svg>
+                <div class="tkt-flag-overlay"></div>
+                <div class="tkt-flag-content">
+                  <div class="tkt-airline-row">
+                    <span class="tkt-airline-name">UNITED · UA892</span>
+                    <span class="tkt-plane-icon">✈</span>
+                  </div>
+                  <div class="tkt-route-main">
+                    <div class="tkt-airport-block">
+                      <div class="tkt-iata">ICN</div>
+                      <div class="tkt-city-sub">서울 인천</div>
+                      <div class="tkt-time-val">10:05</div>
+                    </div>
+                    <div class="tkt-route-center">
+                      <div class="tkt-route-line">
+                        <div class="tkt-route-dot"></div>
+                        <div class="tkt-route-dash-line"></div>
+                        <div style="font-size:14px;color:rgba(255,255,255,0.8);">✈</div>
+                        <div class="tkt-route-dash-line"></div>
+                        <div class="tkt-route-dot" style="background:#fff;"></div>
+                      </div>
+                      <div class="tkt-duration">13h 25m · 직항</div>
+                    </div>
+                    <div class="tkt-airport-block right">
+                      <div class="tkt-iata">JFK</div>
+                      <div class="tkt-city-sub">뉴욕 JFK</div>
+                      <div class="tkt-time-val">10:30</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="tkt-tear-line"><div class="tkt-tear-circle left"></div><div class="tkt-tear-dash"></div><div class="tkt-tear-circle right"></div></div>
+              <div class="tkt-body">
+                <div class="tkt-passenger-row">
+                  <div class="tkt-passenger-label">PASSENGER NAME</div>
+                  <div class="tkt-passenger-name">KIM JIYEON</div>
+                </div>
+                <div class="tkt-info-row">
+                  <div class="tkt-info-item"><div class="tkt-info-label">DATE</div><div class="tkt-info-val">08 APR 2025</div></div>
+                  <div class="tkt-info-item"><div class="tkt-info-label">SEAT</div><div class="tkt-info-val" style="color:#3C3B6E;">31F</div></div>
+                  <div class="tkt-info-item"><div class="tkt-info-label">GATE</div><div class="tkt-info-val">C22</div></div>
+                  <div class="tkt-info-item"><div class="tkt-info-label">CLASS</div><div class="tkt-info-val">ECO</div></div>
+                </div>
+                <div class="tkt-barcode-row">
+                  <div class="tkt-barcode"></div>
+                  <div class="tkt-barcode-num">UA892 · ICN–JFK · 08APR2025</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+        <div class="tap-hint">티켓을 탭하면 추억이 펼쳐져요 ✉️</div>
+        <!-- 인디케이터 -->
+        <div class="slider-dots" id="sliderDots">
+          <div class="slider-dot active"></div>
+          <div class="slider-dot"></div>
+          <div class="slider-dot"></div>
+        </div>
+      </div>
+
+      <!-- 하단 통계 -->
+      <div style="margin:8px 20px 0;display:flex;gap:10px;">
+        <div style="flex:1;background:rgba(255,255,255,0.05);border:0.5px solid rgba(255,255,255,0.08);border-radius:16px;padding:14px;text-align:center;">
+          <div style="font-size:24px;font-weight:700;color:#fff;">3</div>
+          <div style="font-size:10px;color:rgba(255,255,255,0.4);margin-top:3px;">총 여행 횟수</div>
+        </div>
+        <div style="flex:1;background:rgba(255,255,255,0.05);border:0.5px solid rgba(255,255,255,0.08);border-radius:16px;padding:14px;text-align:center;">
+          <div style="font-size:24px;font-weight:700;color:#fff;">12</div>
+          <div style="font-size:10px;color:rgba(255,255,255,0.4);margin-top:3px;">여행 일수</div>
+        </div>
+        <div style="flex:1;background:rgba(255,255,255,0.05);border:0.5px solid rgba(255,255,255,0.08);border-radius:16px;padding:14px;text-align:center;">
+          <div style="font-size:24px;font-weight:700;color:#fff;">3</div>
+          <div style="font-size:10px;color:rgba(255,255,255,0.4);margin-top:3px;">방문 국가</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 티켓 뜯기 오버레이 ── -->
+  <div id="ticket-tear-overlay">
+    <!-- 절취선 기준 위/아래 분리 스테이지 -->
+    <div id="tearStage">
+      <!-- 위 조각 (국기+경로) -->
+      <div id="tearTopWrap">
+        <div class="tear-ticket-clone" id="tearTopClone"></div>
+      </div>
+      <!-- 아래 조각 (스텁) -->
+      <div id="tearBotWrap">
+        <div class="tear-ticket-clone" id="tearBotClone"></div>
+      </div>
+    </div>
+
+    <!-- 편지(추억) 패널 -->
+    <div class="letter-panel" id="letterPanel">
+      <div class="letter-header">
+        <button class="letter-back-btn" onclick="closeTicket()">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M9 2L4 7l5 5" stroke="rgba(255,255,255,0.7)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div>
+          <div class="letter-dest" id="letterDest">도쿄 겨울 여행</div>
+          <div class="letter-date" id="letterDate">2025년 12월 · ICN→NRT</div>
+        </div>
+      </div>
+      <!-- 탭 -->
+      <div style="display:flex;gap:0;border-bottom:0.5px solid rgba(255,255,255,0.08);flex-shrink:0;">
+        <button id="tabFlight" onclick="switchMemTab('flight')" style="flex:1;background:none;border:none;padding:10px 0;font-size:12px;font-weight:600;color:#fff;border-bottom:2px solid #fff;cursor:pointer;font-family:-apple-system,sans-serif;">✈ 비행 기록</button>
+        <button id="tabPhotos" onclick="switchMemTab('photos')" style="flex:1;background:none;border:none;padding:10px 0;font-size:12px;font-weight:600;color:rgba(255,255,255,0.35);border-bottom:2px solid transparent;cursor:pointer;font-family:-apple-system,sans-serif;">📸 추억 사진</button>
+      </div>
+      <div class="letter-body" id="letterBody"></div>
+    </div>
+  </div>
+
+  <!-- ── AI 플래너 오버레이 ── -->
+  <div id="planner-wrap" style="display:none;position:absolute;top:0;left:0;width:100%;height:100%;background:#0d1117;z-index:99;flex-direction:column;border-radius:44px;overflow:hidden;">
+    <div style="padding:44px 20px 10px;display:flex;align-items:center;gap:12px;flex-shrink:0;border-bottom:0.5px solid rgba(255,255,255,0.05);background:rgba(13,17,23,0.85);backdrop-filter:blur(20px);">
+      <button onclick="hidePlanner()" style="width:32px;height:32px;border-radius:50%;background:#1b212f;border:0.5px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;cursor:pointer;">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M9 2L4 7l5 5" stroke="rgba(232,234,240,0.6)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div><p style="font-size:15px;font-weight:700;color:#E8EAF0;letter-spacing:-0.3px;margin:0;">AI 동선 플래너</p><p style="font-size:11px;color:rgba(232,234,240,0.32);margin:0;margin-top:2px;">도쿄 나리타 3박 4일</p></div>
+    </div>
+    <div id="ai-chat-content" style="flex:1;overflow-y:auto;padding:16px 18px 130px;">
+      <div style="background:rgba(91,127,255,0.05);border:0.5px solid rgba(91,127,255,0.12);border-radius:16px;padding:12px 14px;margin-bottom:16px;">
+        <p style="font-size:9px;font-weight:700;color:rgba(123,156,255,0.45);letter-spacing:1px;margin-bottom:8px;margin-top:0;">나의 취향</p>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <span style="font-size:10px;font-weight:600;background:rgba(123,156,255,0.1);color:#A5BCFF;padding:4px 12px;border-radius:20px;">미술·문화</span>
+          <span style="font-size:10px;font-weight:600;background:rgba(74,222,128,0.08);color:#4ADE80;padding:4px 12px;border-radius:20px;">로컬 맛집</span>
+          <span style="font-size:10px;font-weight:600;background:rgba(123,156,255,0.1);color:#A5BCFF;padding:4px 12px;border-radius:20px;">도보 관광</span>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">
+        <div style="background:#1C1F2E;border-radius:16px 16px 16px 4px;padding:11px 14px;margin-right:40px;"><p style="font-size:12px;color:rgba(232,234,240,0.75);line-height:1.65;margin:0;">미술관 위주로 3박 4일 짜줘. 예산 50만원.</p></div>
+        <div style="display:flex;gap:8px;align-items:flex-start;">
+          <div style="width:26px;height:26px;border-radius:50%;background:#1C2040;border:0.5px solid rgba(123,156,255,0.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="6" r="4.5" stroke="#7B9CFF" stroke-width="1.2"/><path d="M4 6h4M6 4v4" stroke="#7B9CFF" stroke-width="1.2" stroke-linecap="round"/></svg>
+          </div>
+          <div style="background:rgba(123,156,255,0.06);border:0.5px solid rgba(123,156,255,0.12);border-radius:4px 16px 16px 16px;padding:11px 14px;flex:1;"><p style="font-size:12px;color:rgba(232,234,240,0.7);line-height:1.65;margin:0;">우에노·롯폰기·시부야 순으로 이동을 최소화했어요. 도쿄 국립박물관 → 모리 미술관 → 팀랩 순으로 미술 집중 코스를 짰고 예산 내 식비도 계산했어요.</p></div>
+        </div>
+      </div>
+      <!-- 일정 -->
+      <div style="background:#161b22;border-radius:20px;overflow:hidden;margin-bottom:12px;border:0.5px solid rgba(255,255,255,0.06);">
+        <div style="padding:12px 16px;border-bottom:0.5px solid rgba(255,255,255,0.05);display:flex;align-items:center;gap:10px;">
+          <div style="width:24px;height:24px;border-radius:7px;background:#1C2040;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#7B9CFF;">1</div>
+          <span style="font-size:13px;font-weight:600;color:#E8EAF0;">도착일 · 아사쿠사</span>
+          <span style="font-size:10px;color:rgba(232,234,240,0.25);margin-left:auto;">7월 15일</span>
+        </div>
+        <div style="padding:4px 0;">
+          <div style="display:flex;gap:10px;padding:10px 16px;border-bottom:0.5px solid rgba(255,255,255,0.03);"><span style="font-size:11px;font-weight:600;color:rgba(232,234,240,0.28);min-width:38px;padding-top:1px;">11:55</span><div><p style="font-size:12px;color:#E8EAF0;margin-bottom:2px;margin-top:0;">NRT 도착 · 나리타 익스프레스</p><p style="font-size:10px;color:rgba(232,234,240,0.3);margin:0;">시내까지 60분 · ¥3,070</p></div></div>
+          <div style="display:flex;gap:10px;padding:10px 16px;border-bottom:0.5px solid rgba(255,255,255,0.03);"><span style="font-size:11px;font-weight:600;color:rgba(232,234,240,0.28);min-width:38px;padding-top:1px;">14:00</span><div><p style="font-size:12px;color:#E8EAF0;margin-bottom:2px;margin-top:0;">센소지 & 나카미세 거리</p><p style="font-size:10px;color:rgba(232,234,240,0.3);margin:0;">전통 과자 · 인력거 체험</p></div></div>
+          <div style="display:flex;gap:10px;padding:10px 16px;"><span style="font-size:11px;font-weight:600;color:rgba(232,234,240,0.28);min-width:38px;padding-top:1px;">20:00</span><div><p style="font-size:12px;color:#E8EAF0;margin-bottom:2px;margin-top:0;">우에노 이자카야 저녁</p><p style="font-size:10px;color:rgba(232,234,240,0.3);margin:0;">¥2,500 내외</p></div></div>
+        </div>
+      </div>
+      <div style="background:#161b22;border-radius:20px;overflow:hidden;margin-bottom:16px;border:0.5px solid rgba(255,255,255,0.06);">
+        <div style="padding:12px 16px;border-bottom:0.5px solid rgba(255,255,255,0.05);display:flex;align-items:center;gap:10px;">
+          <div style="width:24px;height:24px;border-radius:7px;background:#1C2E24;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#4ADE80;">2</div>
+          <span style="font-size:13px;font-weight:600;color:#E8EAF0;">우에노 · 롯폰기</span>
+          <span style="font-size:10px;color:rgba(232,234,240,0.25);margin-left:auto;">7월 16일</span>
+        </div>
+        <div style="padding:4px 0;">
+          <div style="display:flex;gap:10px;padding:10px 16px;border-bottom:0.5px solid rgba(255,255,255,0.03);"><span style="font-size:11px;font-weight:600;color:rgba(232,234,240,0.28);min-width:38px;padding-top:1px;">09:00</span><div><p style="font-size:12px;color:#E8EAF0;margin-bottom:2px;margin-top:0;">도쿄 국립박물관</p><p style="font-size:10px;color:rgba(232,234,240,0.3);margin:0;">¥1,000 · 3시간 코스</p></div></div>
+          <div style="display:flex;gap:10px;padding:10px 16px;"><span style="font-size:11px;font-weight:600;color:rgba(232,234,240,0.28);min-width:38px;padding-top:1px;">15:00</span><div><p style="font-size:12px;color:#E8EAF0;margin-bottom:2px;margin-top:0;">모리 미술관 · 롯폰기힐스</p><p style="font-size:10px;color:rgba(232,234,240,0.3);margin:0;">¥1,800 · 현대 미술 + 전망</p></div></div>
+        </div>
+      </div>
+      <div style="background:#161b22;border-radius:20px;padding:14px 16px;border:0.5px solid rgba(255,255,255,0.06);">
+        <p style="font-size:9px;font-weight:700;color:rgba(123,156,255,0.45);letter-spacing:1px;margin-bottom:10px;margin-top:0;">예산 요약</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:11px 0;"><span style="font-size:12px;color:rgba(232,234,240,0.35);">항공편</span><span style="font-size:12px;font-weight:600;color:#E8EAF0;">₩320,000</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-top:0.5px solid rgba(255,255,255,0.04);"><span style="font-size:12px;color:rgba(232,234,240,0.35);">숙박 3박</span><span style="font-size:12px;font-weight:600;color:#E8EAF0;">₩180,000</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-top:0.5px solid rgba(255,255,255,0.04);"><span style="font-size:12px;color:rgba(232,234,240,0.35);">식비 + 교통</span><span style="font-size:12px;font-weight:600;color:#E8EAF0;">₩130,000</span></div>
+        <div style="display:flex;justify-content:space-between;padding:12px 0 0;border-top:0.5px solid rgba(123,156,255,0.1);margin-top:2px;">
+          <span style="font-size:13px;font-weight:700;color:#E8EAF0;">총 예상</span>
+          <span style="font-size:15px;font-weight:700;color:#A5BCFF;">₩630,000</span>
+        </div>
+      </div>
+    </div>
+    <div style="background:rgba(13,17,23,0.9);backdrop-filter:blur(20px);padding:14px 20px;border-top:0.5px solid rgba(255,255,255,0.05);display:flex;gap:10px;align-items:center;">
+      <input type="text" id="ai-prompt-input" placeholder="어떤 동선을 위주로 정할까요? (예: 맛집 위주)" style="flex:1;height:40px;border-radius:20px;background:#1b212f;border:0.5px solid rgba(255,255,255,0.06);color:#fff;padding:0 16px;outline:none;font-size:13px;" onkeypress="if(event.key==='Enter') generateItinerary()">
+      <button onclick="generateItinerary()" style="width:40px;height:40px;border-radius:20px;background:#7b9cff;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- QR 스캐너 모달 -->
+  <div id="qr-modal" style="display:none;position:absolute;top:0;left:0;width:100%;height:100%;background:#0d1117;z-index:100;flex-direction:column;border-radius:44px;overflow:hidden;">
+    <div style="padding:44px 20px 10px;display:flex;align-items:center;justify-content:space-between;background:rgba(13,17,23,0.85);backdrop-filter:blur(20px);border-bottom:0.5px solid rgba(255,255,255,0.05);flex-shrink:0;">
+      <p style="font-size:16px;font-weight:700;color:#fff;margin:0;">항공권/QR 스캔</p>
+      <button onclick="stopScanner()" style="width:30px;height:30px;border-radius:15px;background:#1b212f;border:0.5px solid rgba(255,255,255,0.06);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+        <svg width="12" height="12" viewBox="0 0 14 14" fill="none"><path d="M12 2L2 12m10 0L2 2" stroke="rgba(232,234,240,0.6)" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0d1117;padding:24px;">
+      <div id="qr-reader" style="width:100%;max-width:300px;background:#000;border-radius:24px;overflow:hidden;border:1px solid rgba(255,255,255,0.1);"></div>
+      <p style="font-size:13px;color:rgba(255,255,255,0.4);margin-top:20px;text-align:center;">프레임 안에 바코드나 QR 코드를 맞춰주세요.</p>
+    </div>
+  </div>
+
+  <!-- Place Detail Modal -->
+  <div id="place-modal" style="display:none;position:absolute;top:0;left:0;width:100%;height:100%;background:#0d1117;z-index:200;flex-direction:column;border-radius:44px;overflow:hidden;">
+    <div style="padding:44px 20px 10px;display:flex;align-items:center;gap:12px;background:rgba(13,17,23,0.85);backdrop-filter:blur(20px);border-bottom:0.5px solid rgba(255,255,255,0.05);z-index:201;flex-shrink:0;">
+      <button onclick="closePlaceDetails()" style="width:32px;height:32px;border-radius:50%;background:#1b212f;border:0.5px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;cursor:pointer;">
+         <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M9 2L4 7l5 5" stroke="rgba(232,234,240,0.6)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <p id="place-modal-title" style="font-size:16px;font-weight:700;color:#E8EAF0;margin:0;">장소 정보</p>
+    </div>
+    <div id="place-modal-content" style="flex:1;overflow-y:auto;padding:16px 20px 130px;">
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <div class="navbar">
+    <div class="nav-item active" id="nav-ticket" onclick="switchScreen('ticket')">
+      <div class="nav-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="1" y="6" width="22" height="12" rx="3"/><path d="M16 6v12M8 6v12" stroke-dasharray="1,3"/></svg>
+      </div>
+      <span>티켓</span>
+    </div>
+    <div class="nav-item" id="nav-live" onclick="switchScreen('live')">
+      <div class="nav-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h2l2-9 4 18 4-13 2 4h4"/></svg>
+      </div>
+      <span>실시간</span>
+    </div>
+    <div class="nav-item" id="nav-explore" onclick="switchScreen('explore')">
+      <div class="nav-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/><path d="M2 12h20"/></svg>
+      </div>
+      <span>탐험</span>
+    </div>
+    <div class="nav-item" id="nav-mem" onclick="switchScreen('mem')">
+      <div class="nav-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+      </div>
+      <span>기록</span>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script>
+function switchScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('screen-' + name).classList.add('active');
+  document.getElementById('nav-' + name).classList.add('active');
+  if (name === 'explore' && !window._exploreLoaded) {
+    window._exploreLoaded = true;
+    waitForMaps(() => loadExplorePOIs('tourist_attraction', '인기 장소'));
+  }
+}
+
+// ── 슬라이더 인디케이터 ──
+(function initSlider() {
+  const slider = document.getElementById('ticketSlider');
+  const dots = document.querySelectorAll('.slider-dot');
+  if (!slider) return;
+  slider.addEventListener('scroll', () => {
+    const idx = Math.round(slider.scrollLeft / 314);
+    dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+  }, {passive: true});
+})();
+
+// ── 티켓 데이터 ──
+const TICKET_DATA = [
+  {
+    dest: '도쿄 겨울 여행',
+    date: '2025년 12월 · ICN→NRT',
+    memo: '도쿄에서의 5박 6일. 첫날 밤 신주쿠 골목에서 먹은 라멘이 아직도 잊혀지지 않아. 아사쿠사 센소지에서 맞은 새해 전야는 평생 기억에 남을 것 같다. 🎌',
+    photos: [
+      { bg: '#1a1a2e', emoji: '🏯', label: '센소지' },
+      { bg: '#0d2137', emoji: '🗼', label: '도쿄타워' },
+      { bg: '#1a2a1a', emoji: '🍣', label: '스시 오마카세' },
+      { bg: '#2a1a1a', emoji: '🌸', label: '우에노 공원' },
+    ],
+    featured: { bg: '#0a0a1e', emoji: '🗼', label: '야경' },
+    stats: [{num:'5박 6일', lbl:'체류'},{num:'19장', lbl:'사진'},{num:'8곳', lbl:'방문'}],
+    flight: {
+      airline: 'KOREAN AIR', flightNum: 'KE 714',
+      from: 'ICN', fromCity: '서울 인천', dep: '09:00',
+      to: 'NRT', toCity: '도쿄 나리타', arr: '11:55',
+      duration: '2h 25m', aircraft: 'Boeing 737-8',
+      reg: 'HL8350', seats: '189석', year: '2019년식',
+      distance: '1,159 km', altitude: '35,000 ft', speed: '833 km/h',
+      waypoints: [[126.4505,37.4692],[128.4,38.15],[131.9,38.45],[135.7,37.1],[140.3864,35.7653]],
+      accentColor: '#BC002D'
+    },
+    dayPhotos: [
+      { day: 1, label: '1일차 · 신주쿠 도착', photos: [
+        {bg:'#1a1a2e',emoji:'🏨',cat:'건축',label:'호텔 체크인'},
+        {bg:'#0d1a2e',emoji:'🍜',cat:'음식',label:'신주쿠 라멘'},
+        {bg:'#1a2030',emoji:'🏙️',cat:'풍경',label:'도쿄 야경'},
+      ]},
+      { day: 2, label: '2일차 · 아사쿠사', photos: [
+        {bg:'#1a1520',emoji:'🏯',cat:'건축',label:'센소지 사원'},
+        {bg:'#2a1a0a',emoji:'🛕',cat:'건축',label:'나카미세 거리'},
+        {bg:'#1a2a1a',emoji:'🍡',cat:'음식',label:'단고'},
+        {bg:'#0a1a2a',emoji:'🌅',cat:'풍경',label:'스미다강'},
+      ]},
+      { day: 3, label: '3일차 · 시부야·하라주쿠', photos: [
+        {bg:'#2a1a2a',emoji:'🚶',cat:'사람',label:'스크램블 교차로'},
+        {bg:'#1a1a0a',emoji:'🛍️',cat:'풍경',label:'타케시타 거리'},
+        {bg:'#0a2a1a',emoji:'🍦',cat:'음식',label:'크레페'},
+      ]},
+      { day: 4, label: '4일차 · 우에노·긴자', photos: [
+        {bg:'#2a1a1a',emoji:'🌸',cat:'풍경',label:'우에노 공원'},
+        {bg:'#1a1a2a',emoji:'🏛️',cat:'건축',label:'국립박물관'},
+        {bg:'#0a1a1a',emoji:'🍣',cat:'음식',label:'스시 오마카세'},
+        {bg:'#2a0a1a',emoji:'💎',cat:'풍경',label:'긴자 거리'},
+      ]},
+      { day: 5, label: '5일차 · 롯폰기', photos: [
+        {bg:'#1a0a2a',emoji:'🎨',cat:'건축',label:'모리미술관'},
+        {bg:'#0a1a2a',emoji:'🌆',cat:'풍경',label:'도쿄미드타운'},
+        {bg:'#1a1a1a',emoji:'🍺',cat:'음식',label:'이자카야'},
+      ]},
+    ],
+    catPhotos: {
+      '음식': [{bg:'#1a0a0a',emoji:'🍜',label:'신주쿠 라멘'},{bg:'#2a1a0a',emoji:'🍡',label:'단고'},{bg:'#1a2a0a',emoji:'🍦',label:'크레페'},{bg:'#0a1a1a',emoji:'🍣',label:'스시'},{bg:'#1a1a1a',emoji:'🍺',label:'이자카야'}],
+      '풍경': [{bg:'#1a2030',emoji:'🏙️',label:'도쿄 야경'},{bg:'#0a1a2a',emoji:'🌅',label:'스미다강'},{bg:'#1a1a0a',emoji:'🛍️',label:'타케시타'},{bg:'#2a1a1a',emoji:'🌸',label:'우에노'},{bg:'#2a0a1a',emoji:'💎',label:'긴자'},{bg:'#0a1a2a',emoji:'🌆',label:'도쿄미드타운'}],
+      '건축': [{bg:'#1a1a2e',emoji:'🏯',label:'센소지'},{bg:'#2a1a0a',emoji:'🛕',label:'나카미세'},{bg:'#1a1a2a',emoji:'🏛️',label:'국립박물관'},{bg:'#1a0a2a',emoji:'🎨',label:'모리미술관'}],
+      '사람': [{bg:'#2a1a2a',emoji:'🚶',label:'스크램블 교차로'}],
+    }
+  },
+  {
+    dest: '파리 여름 여행',
+    date: '2025년 7월 · NRT→CDG',
+    memo: '파리의 7월은 상상 이상이었다. 에펠탑 아래서 먹은 크레페, 루브르에서 3시간을 쏟아부은 것도 후회 없어. 몽마르트르 골목의 작은 카페 테라스에서의 아침이 최고였다. 🥐',
+    photos: [
+      { bg: '#1a1520', emoji: '🗼', label: '에펠탑' },
+      { bg: '#1a1a2e', emoji: '🖼️', label: '루브르' },
+      { bg: '#201510', emoji: '🥐', label: '카페 브렉퍼스트' },
+      { bg: '#0a1520', emoji: '🚢', label: '세느강 크루즈' },
+    ],
+    featured: { bg: '#100a1a', emoji: '🌃', label: '에펠탑 야경' },
+    stats: [{num:'4박 5일', lbl:'체류'},{num:'34장', lbl:'사진'},{num:'12곳', lbl:'방문'}],
+    flight: {
+      airline: 'AIR FRANCE', flightNum: 'AF 267',
+      from: 'NRT', fromCity: '도쿄 나리타', dep: '14:30',
+      to: 'CDG', toCity: '파리 샤를드골', arr: '19:35',
+      duration: '14h 05m', aircraft: 'Airbus A380-800',
+      reg: 'F-HPJB', seats: '516석', year: '2011년식',
+      distance: '9,714 km', altitude: '39,000 ft', speed: '912 km/h',
+      waypoints: [[140.3864,35.7653],[135,40],[120,45],[100,50],[80,52],[60,51],[40,49],[20,48],[2.5479,49.0097]],
+      accentColor: '#002395'
+    },
+    dayPhotos: [
+      { day: 1, label: '1일차 · 샹젤리제', photos: [
+        {bg:'#1a1520',emoji:'🗼',cat:'건축',label:'에펠탑'},
+        {bg:'#1a1a1a',emoji:'🥐',cat:'음식',label:'크루아상'},
+        {bg:'#0a1520',emoji:'🛣️',cat:'풍경',label:'샹젤리제'},
+      ]},
+      { day: 2, label: '2일차 · 루브르', photos: [
+        {bg:'#1a1a2e',emoji:'🖼️',cat:'건축',label:'루브르 박물관'},
+        {bg:'#2a1a10',emoji:'🧀',cat:'음식',label:'파리 브런치'},
+        {bg:'#1a2a2a',emoji:'🌉',cat:'풍경',label:'세느강'},
+      ]},
+    ],
+    catPhotos: {
+      '음식': [{bg:'#1a1a1a',emoji:'🥐',label:'크루아상'},{bg:'#2a1a10',emoji:'🧀',label:'파리 브런치'}],
+      '풍경': [{bg:'#0a1520',emoji:'🛣️',label:'샹젤리제'},{bg:'#1a2a2a',emoji:'🌉',label:'세느강'}],
+      '건축': [{bg:'#1a1520',emoji:'🗼',label:'에펠탑'},{bg:'#1a1a2e',emoji:'🖼️',label:'루브르'}],
+      '사람': [],
+    }
+  },
+  {
+    dest: '뉴욕 봄 여행',
+    date: '2025년 4월 · ICN→JFK',
+    memo: '뉴욕은 처음인데 모든 게 영화 속 그대로였어. 타임스퀘어에서 길을 잃었다가 우연히 찾아간 재즈 바가 여행 최고의 순간이 됐다. 센트럴파크의 벚꽃은 예상 밖의 선물. 🗽',
+    photos: [
+      { bg: '#1a1a1a', emoji: '🗽', label: '자유의 여신상' },
+      { bg: '#0a1520', emoji: '🌃', label: '타임스퀘어' },
+      { bg: '#1a1510', emoji: '🎷', label: '재즈 바' },
+      { bg: '#1a1a2e', emoji: '🌸', label: '센트럴파크' },
+    ],
+    featured: { bg: '#0a0f1a', emoji: '🌉', label: '브루클린 브리지' },
+    stats: [{num:'3박 4일', lbl:'체류'},{num:'27장', lbl:'사진'},{num:'9곳', lbl:'방문'}],
+    flight: {
+      airline: 'UNITED AIRLINES', flightNum: 'UA 892',
+      from: 'ICN', fromCity: '서울 인천', dep: '10:05',
+      to: 'JFK', toCity: '뉴욕 JFK', arr: '10:30',
+      duration: '13h 25m', aircraft: 'Boeing 777-300ER',
+      reg: 'N2736U', seats: '252석', year: '2014년식',
+      distance: '11,077 km', altitude: '37,000 ft', speed: '892 km/h',
+      waypoints: [[126.4505,37.4692],[140,45],[160,52],[180,55],[-160,55],[-140,50],[-120,46],[-100,42],[-73.7789,40.6413]],
+      accentColor: '#002395'
+    },
+    dayPhotos: [
+      { day: 1, label: '1일차 · 맨해튼', photos: [
+        {bg:'#0a1520',emoji:'🌃',cat:'풍경',label:'타임스퀘어'},
+        {bg:'#1a1a1a',emoji:'🗽',cat:'건축',label:'자유의 여신상'},
+        {bg:'#1a1510',emoji:'🍕',cat:'음식',label:'뉴욕 피자'},
+      ]},
+      { day: 2, label: '2일차 · 센트럴파크', photos: [
+        {bg:'#1a2a1a',emoji:'🌸',cat:'풍경',label:'센트럴파크 벚꽃'},
+        {bg:'#2a1a1a',emoji:'👨‍👩‍👧',cat:'사람',label:'공원 산책'},
+        {bg:'#1a1510',emoji:'🎷',cat:'사람',label:'재즈 공연'},
+      ]},
+    ],
+    catPhotos: {
+      '음식': [{bg:'#1a1510',emoji:'🍕',label:'뉴욕 피자'}],
+      '풍경': [{bg:'#0a1520',emoji:'🌃',label:'타임스퀘어'},{bg:'#1a2a1a',emoji:'🌸',label:'센트럴파크'}],
+      '건축': [{bg:'#1a1a1a',emoji:'🗽',label:'자유의 여신상'}],
+      '사람': [{bg:'#2a1a1a',emoji:'👨‍👩‍👧',label:'공원 산책'},{bg:'#1a1510',emoji:'🎷',label:'재즈 공연'}],
+    }
+  },
+];
+
+// ── 티켓 뜯기 열기 (절취선 기준 상/하 분리) ──
+function openTicket(idx) {
+  const data = TICKET_DATA[idx];
+  const overlay = document.getElementById('ticket-tear-overlay');
+  const tearStage = document.getElementById('tearStage');
+  const topWrap = document.getElementById('tearTopWrap');
+  const botWrap = document.getElementById('tearBotWrap');
+  const topClone = document.getElementById('tearTopClone');
+  const botClone = document.getElementById('tearBotClone');
+
+  // 뜯기 클래스 리셋
+  topWrap.classList.remove('tearing');
+  botWrap.classList.remove('tearing');
+
+  // 클릭된 티켓 가져오기
+  const tkt = document.querySelectorAll('.mem-ticket')[idx];
+  const inner = tkt.querySelector('.mem-ticket-inner');
+  const tktW = inner.offsetWidth;   // 248
+  const tktH = inner.offsetHeight;  // 전체 높이
+
+  // 절취선 위치 계산 (절취선 상단)
+  const tearLine = inner.querySelector('.tkt-tear-line');
+  const tearTop  = tearLine.offsetTop;
+  const tearH    = tearLine.offsetHeight;
+  const splitY   = tearTop + tearH / 2; // 절취선 중심
+
+  // 티켓 HTML 복사 (onclick 제거)
+  const cloneHTML = inner.outerHTML;
+
+  // 위 조각: tktH 높이의 clone, overflow:hidden으로 상단만 보임
+  topWrap.style.cssText =
+    'width:' + tktW + 'px;height:' + splitY + 'px;' +
+    'overflow:hidden;position:relative;border-radius:20px 20px 0 0;' +
+    'box-shadow:0 -4px 30px rgba(0,0,0,0.5);';
+  topClone.innerHTML = cloneHTML;
+  topClone.style.cssText = 'position:absolute;top:0;left:0;width:' + tktW + 'px;';
+
+  // 아래 조각: tktH - splitY 높이, clone을 -splitY 만큼 올려 하단만 보임
+  const botH = tktH - splitY;
+  botWrap.style.cssText =
+    'width:' + tktW + 'px;height:' + botH + 'px;' +
+    'overflow:hidden;position:relative;border-radius:0 0 20px 20px;' +
+    'box-shadow:0 4px 30px rgba(0,0,0,0.4);';
+  botClone.innerHTML = cloneHTML;
+  botClone.style.cssText = 'position:absolute;top:-' + splitY + 'px;left:0;width:' + tktW + 'px;';
+
+  overlay.classList.add('open');
+
+  // Step 1: 절취선 글로우 (200ms)
+  const dashEls = overlay.querySelectorAll('.tkt-tear-dash');
+  dashEls.forEach(d => d.classList.add('glowing'));
+
+  // Step 2: 뜯기 애니메이션 (400ms 후)
+  setTimeout(() => {
+    topWrap.classList.add('tearing');
+    botWrap.classList.add('tearing');
+  }, 380);
+
+  // Step 3: 편지 패널 표시 (뜯기 완료 후)
+  document.getElementById('letterDest').textContent = data.dest;
+  document.getElementById('letterDate').textContent = data.date;
+
+  const body = document.getElementById('letterBody');
+  body.innerHTML = '';
+
+  const featuredEl = document.createElement('div');
+  featuredEl.className = 'letter-photo-full';
+  featuredEl.style.background = data.featured.bg;
+  featuredEl.innerHTML = '<span style="font-size:60px;">' + data.featured.emoji + '</span>';
+  body.appendChild(featuredEl);
+
+  const grid = document.createElement('div');
+  grid.className = 'letter-photo-grid';
+  data.photos.forEach((p, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'letter-photo-cell';
+    cell.style.background = p.bg;
+    cell.style.animationDelay = (0.52 + i * 0.08) + 's';
+    cell.innerHTML = '<span>' + p.emoji + '</span>';
+    grid.appendChild(cell);
+  });
+  body.appendChild(grid);
+
+  const memo = document.createElement('div');
+  memo.className = 'letter-memo';
+  memo.innerHTML = '<p class="letter-memo-text">' + data.memo + '</p>';
+  body.appendChild(memo);
+
+  const statsRow = document.createElement('div');
+  statsRow.className = 'letter-stats-row';
+  data.stats.forEach(s => {
+    statsRow.innerHTML += '<div class="letter-stat-chip"><div class="letter-stat-num">' + s.num + '</div><div class="letter-stat-lbl">' + s.lbl + '</div></div>';
+  });
+  body.appendChild(statsRow);
+
+  // 현재 티켓 인덱스 저장
+  window._currentTicketIdx = idx;
+
+  setTimeout(() => {
+    document.getElementById('letterPanel').classList.add('visible');
+    switchMemTab('flight');
+  }, 820);
+}
+
+let _memTabActive = 'flight';
+
+function switchMemTab(tab) {
+  _memTabActive = tab;
+  const idx = window._currentTicketIdx || 0;
+  const data = TICKET_DATA[idx];
+  const body = document.getElementById('letterBody');
+
+  // 탭 버튼 스타일
+  const fBtn = document.getElementById('tabFlight');
+  const pBtn = document.getElementById('tabPhotos');
+  if (fBtn && pBtn) {
+    fBtn.style.color = tab === 'flight' ? '#fff' : 'rgba(255,255,255,0.35)';
+    fBtn.style.borderBottom = tab === 'flight' ? '2px solid #fff' : '2px solid transparent';
+    pBtn.style.color = tab === 'photos' ? '#fff' : 'rgba(255,255,255,0.35)';
+    pBtn.style.borderBottom = tab === 'photos' ? '2px solid #fff' : '2px solid transparent';
+  }
+
+  if (tab === 'flight') {
+    renderFlightTab(data, body);
+  } else {
+    renderPhotosTab(data, body);
+  }
+}
+
+function renderFlightTab(data, body) {
+  const f = data.flight;
+  body.innerHTML = '';
+
+  const wrap = document.createElement('div');
+  wrap.className = 'flight-record-wrap';
+
+  // 비행 노선 지도
+  // 구글맵 실제 지도
+  const mapId = 'flight-map-' + Date.now();
+  const mapEl = document.createElement('div');
+  mapEl.id = mapId;
+  mapEl.className = 'fr-map';
+  mapEl.style.cssText = 'height:220px;border-radius:16px;margin-bottom:14px;overflow:hidden;position:relative;';
+  wrap.appendChild(mapEl);
+
+  // 공항 좌표 DB
+  const AIRPORT_COORDS = {
+    'ICN': {lat:37.4602,lng:126.4407},
+    'NRT': {lat:35.7653,lng:140.3864},
+    'CDG': {lat:49.0097,lng:2.5479},
+    'JFK': {lat:40.6413,lng:-73.7789},
+    'LHR': {lat:51.4700,lng:-0.4543},
+    'LAX': {lat:33.9425,lng:-118.4081},
+    'HND': {lat:35.5494,lng:139.7798},
+    'ORD': {lat:41.9742,lng:-87.9073},
+  };
+
+  const fromCoord = AIRPORT_COORDS[f.from] || {lat:37.4602,lng:126.4407};
+  const toCoord = AIRPORT_COORDS[f.to] || {lat:35.7653,lng:140.3864};
+
+  // Great Circle 경로 생성 (실제 항공 노선)
+  function getGreatCirclePath(from, to, steps) {
+    const pts = [];
+    const lat1 = from.lat * Math.PI / 180;
+    const lng1 = from.lng * Math.PI / 180;
+    const lat2 = to.lat * Math.PI / 180;
+    const lng2 = to.lng * Math.PI / 180;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const d = 2 * Math.asin(Math.sqrt(
+        Math.pow(Math.sin((lat2-lat1)/2),2) +
+        Math.cos(lat1)*Math.cos(lat2)*Math.pow(Math.sin((lng2-lng1)/2),2)
+      ));
+      if (d === 0) { pts.push({lat:from.lat,lng:from.lng}); continue; }
+      const A = Math.sin((1-t)*d)/Math.sin(d);
+      const B = Math.sin(t*d)/Math.sin(d);
+      const x = A*Math.cos(lat1)*Math.cos(lng1) + B*Math.cos(lat2)*Math.cos(lng2);
+      const y = A*Math.cos(lat1)*Math.sin(lng1) + B*Math.cos(lat2)*Math.sin(lng2);
+      const z = A*Math.sin(lat1) + B*Math.sin(lat2);
+      pts.push({
+        lat: Math.atan2(z, Math.sqrt(x*x+y*y)) * 180/Math.PI,
+        lng: Math.atan2(y, x) * 180/Math.PI
+      });
+    }
+    return pts;
+  }
+
+  waitForMaps(function() {
+    const midLat = (fromCoord.lat + toCoord.lat) / 2;
+    const midLng = (fromCoord.lng + toCoord.lng) / 2;
+
+    const flightMap = new google.maps.Map(mapEl, {
+      center: {lat: midLat, lng: midLng},
+      zoom: 3,
+      mapTypeControl: false,
+      streetViewControl: false,
+      fullscreenControl: false,
+      zoomControl: false,
+      gestureHandling: 'greedy',
+      styles: [
+        {elementType:'geometry', stylers:[{color:'#0d1117'}]},
+        {elementType:'labels.text.stroke', stylers:[{color:'#0d1117'}]},
+        {elementType:'labels.text.fill', stylers:[{color:'#4a5568'}]},
+        {featureType:'administrative.country', elementType:'geometry.stroke', stylers:[{color:'#2d3748'}]},
+        {featureType:'road', stylers:[{visibility:'off'}]},
+        {featureType:'poi', stylers:[{visibility:'off'}]},
+        {featureType:'water', elementType:'geometry', stylers:[{color:'#0a1628'}]},
+        {featureType:'water', elementType:'labels.text.fill', stylers:[{color:'#1a3a5c'}]},
+        {featureType:'landscape', elementType:'geometry', stylers:[{color:'#0d1117'}]},
+        {featureType:'administrative.country', elementType:'labels.text.fill', stylers:[{color:'#4a5568'}]},
+      ]
+    });
+
+    // Great Circle 경로
+    const pathPts = getGreatCirclePath(fromCoord, toCoord, 100);
+
+    // 실선 경로 (뒤)
+    const flightPathBg = new google.maps.Polyline({
+      path: pathPts,
+      geodesic: false,
+      strokeColor: 'rgba(123,156,255,0.15)',
+      strokeOpacity: 1,
+      strokeWeight: 3,
+    });
+    flightPathBg.setMap(flightMap);
+
+    // 점선 경로 (앞)
+    const flightPath = new google.maps.Polyline({
+      path: pathPts,
+      geodesic: false,
+      strokeColor: '#7b9cff',
+      strokeOpacity: 0,
+      strokeWeight: 2,
+      icons: [{
+        icon: { path: 'M 0,-1 0,1', strokeOpacity: 0.9, strokeColor: '#7b9cff', scale: 3 },
+        offset: '0', repeat: '14px'
+      }]
+    });
+    flightPath.setMap(flightMap);
+
+    // 출발지 마커
+    // 공항 마커 + 라벨 고정 (OverlayView 방식)
+    function createAirportMarker(coord, code, color) {
+      new google.maps.Marker({
+        position: coord, map: flightMap,
+        icon: {
+          path: google.maps.SymbolPath.CIRCLE,
+          scale: 7, fillColor: color, fillOpacity: 1,
+          strokeColor: '#ffffff', strokeWeight: 2
+        },
+        zIndex: 10
+      });
+
+      // 마커에 완전 고정되는 커스텀 오버레이
+      class AirportLabel extends google.maps.OverlayView {
+        constructor(pos, text, col) {
+          super();
+          this.pos = pos;
+          this.text = text;
+          this.col = col;
+          this.div = null;
+        }
+        onAdd() {
+          const div = document.createElement('div');
+          div.style.cssText = 'position:absolute;transform:translate(-50%,-130%);background:rgba(13,17,23,0.75);border:1.5px solid ' + this.col + ';border-radius:6px;padding:2px 7px;font-size:11px;font-weight:800;color:' + this.col + ';white-space:nowrap;pointer-events:none;font-family:-apple-system,sans-serif;backdrop-filter:blur(4px);';
+          div.textContent = this.text;
+          this.div = div;
+          this.getPanes().overlayMouseTarget.appendChild(div);
+        }
+        draw() {
+          const proj = this.getProjection();
+          const pt = proj.fromLatLngToDivPixel(new google.maps.LatLng(this.pos));
+          if (pt && this.div) {
+            this.div.style.left = pt.x + 'px';
+            this.div.style.top = pt.y + 'px';
+          }
+        }
+        onRemove() { if (this.div) { this.div.parentNode.removeChild(this.div); this.div = null; } }
+      }
+      const label = new AirportLabel(coord, code, color);
+      label.setMap(flightMap);
+    }
+
+    createAirportMarker(fromCoord, f.from, '#7b9cff');
+    createAirportMarker(toCoord, f.to, '#ff6b4a');
+
+    // 도착지 마커
+
+
+    // 비행기 픽토그램 마커
+    let planeStep = 0;
+    const planePath = 'M 0,-18 C 0,-18 2,-16 2,-12 L 2,-5 L 16,3 L 16,6 L 2,4 L 2,9 L 6,12 L 6,14 L 0,13 L -6,14 L -6,12 L -2,9 L -2,4 L -16,6 L -16,3 L -2,-5 L -2,-12 C -2,-16 0,-18 0,-18 Z';
+    const planeMarker = new google.maps.Marker({
+      position: pathPts[0], map: flightMap,
+      icon: {
+        path: planePath,
+        fillColor: '#ffffff',
+        fillOpacity: 1,
+        strokeColor: 'transparent',
+        strokeWeight: 0,
+        scale: 0.6,
+        rotation: 90,
+        anchor: new google.maps.Point(0, 0)
+      },
+      zIndex: 999
+    });
+
+    // 비행기 방향 계산
+    function getHeading(from, to) {
+      const lat1 = from.lat * Math.PI/180, lat2 = to.lat * Math.PI/180;
+      const dLng = (to.lng - from.lng) * Math.PI/180;
+      const y = Math.sin(dLng) * Math.cos(lat2);
+      const x = Math.cos(lat1)*Math.sin(lat2) - Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLng);
+      return (Math.atan2(y, x) * 180/Math.PI + 360) % 360;
+    }
+
+    // 애니메이션 - 비행기가 경로 따라 이동
+    function animatePlane() {
+      if (planeStep >= pathPts.length - 1) { planeStep = 0; }
+      const pos = pathPts[planeStep];
+      const nextPos = pathPts[Math.min(planeStep + 1, pathPts.length - 1)];
+      const heading = getHeading(pos, nextPos);
+
+      planeMarker.setPosition(pos);
+      planeMarker.setIcon({
+        path: planePath,
+        fillColor: '#ffffff',
+        fillOpacity: 1,
+        strokeColor: 'transparent',
+        strokeWeight: 0,
+        scale: 0.6,
+        rotation: heading,
+        anchor: new google.maps.Point(0, 0)
+      });
+
+      planeStep += 1;
+      setTimeout(animatePlane, 45);
+    }
+    setTimeout(animatePlane, 500);
+
+    // 경로 맞게 지도 줌 조정
+    const bounds = new google.maps.LatLngBounds();
+    pathPts.forEach(p => bounds.extend(p));
+    flightMap.fitBounds(bounds, {top:50, bottom:50, left:40, right:40});
+  });
+
+  // 운항 정보
+  const routeCard = document.createElement('div');
+  routeCard.className = 'fr-aircraft-card';
+  routeCard.innerHTML = `
+    <div class="fr-ac-label">운항 정보</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <div style="text-align:center;">
+        <div style="font-size:28px;font-weight:700;color:#fff;letter-spacing:-1px;">${f.from}</div>
+        <div style="font-size:10px;color:rgba(255,255,255,0.4);">${f.dep}</div>
+      </div>
+      <div style="text-align:center;flex:1;">
+        <div style="font-size:10px;color:rgba(255,255,255,0.35);margin-bottom:4px;">${f.duration}</div>
+        <div style="height:1px;background:rgba(255,255,255,0.1);position:relative;">
+          <span style="position:absolute;top:-7px;left:50%;transform:translateX(-50%);font-size:12px;">✈</span>
+        </div>
+        <div style="font-size:9px;color:rgba(255,255,255,0.25);margin-top:4px;">직항 · ${f.distance}</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-size:28px;font-weight:700;color:#fff;letter-spacing:-1px;">${f.to}</div>
+        <div style="font-size:10px;color:rgba(255,255,255,0.4);">${f.arr}</div>
+      </div>
+    </div>
+  `;
+  wrap.appendChild(routeCard);
+
+  // 기체 정보
+  const acCard = document.createElement('div');
+  acCard.className = 'fr-aircraft-card';
+  acCard.innerHTML = `
+    <div class="fr-ac-label">기체 정보</div>
+    <div class="fr-ac-grid">
+      <div class="fr-ac-item"><div class="fr-ac-val">${f.aircraft}</div><div class="fr-ac-key">기종</div></div>
+      <div class="fr-ac-item"><div class="fr-ac-val">${f.reg}</div><div class="fr-ac-key">등록번호</div></div>
+      <div class="fr-ac-item"><div class="fr-ac-val">${f.year}</div><div class="fr-ac-key">제조연도</div></div>
+      <div class="fr-ac-item"><div class="fr-ac-val">${f.seats}</div><div class="fr-ac-key">좌석 수</div></div>
+    </div>
+  `;
+  wrap.appendChild(acCard);
+
+  // 비행 통계
+  const statsEl = document.createElement('div');
+  statsEl.className = 'fr-stats-row';
+  statsEl.innerHTML = `
+    <div class="fr-stat"><div class="fr-stat-val">${f.altitude}</div><div class="fr-stat-lbl">순항고도</div></div>
+    <div class="fr-stat"><div class="fr-stat-val">${f.speed}</div><div class="fr-stat-lbl">순항속도</div></div>
+    <div class="fr-stat"><div class="fr-stat-val">${f.distance}</div><div class="fr-stat-lbl">비행거리</div></div>
+  `;
+  wrap.appendChild(statsEl);
+
+  body.appendChild(wrap);
+}
+
+const PHOTO_CATS = ['전체', '음식', '풍경', '건축', '사람'];
+let _activeCat = '전체';
+
+function renderPhotosTab(data, body) {
+  _activeCat = '전체';
+  body.innerHTML = '';
+
+  const wrap = document.createElement('div');
+  wrap.className = 'photo-tab-wrap';
+
+  // 카테고리 바
+  const catBar = document.createElement('div');
+  catBar.className = 'photo-cat-bar';
+  catBar.id = 'photoCatBar';
+  PHOTO_CATS.forEach(cat => {
+    const btn = document.createElement('button');
+    btn.className = 'photo-cat-btn ' + (cat === '전체' ? 'active' : 'inactive');
+    btn.textContent = cat;
+    btn.dataset.cat = cat;
+    btn.addEventListener('click', function() {
+      _activeCat = cat;
+      document.querySelectorAll('.photo-cat-btn').forEach(b => {
+        b.className = 'photo-cat-btn ' + (b.dataset.cat === cat ? 'active' : 'inactive');
+      });
+      renderPhotoContent(data, contentEl, cat);
+    });
+    catBar.appendChild(btn);
+  });
+  wrap.appendChild(catBar);
+
+  const contentEl = document.createElement('div');
+  contentEl.id = 'photoContent';
+  wrap.appendChild(contentEl);
+  body.appendChild(wrap);
+
+  renderPhotoContent(data, contentEl, '전체');
+}
+
+function renderPhotoContent(data, el, cat) {
+  el.innerHTML = '';
+
+  if (cat === '전체') {
+    // 일차별 그리드 (애플 사진앱 스타일)
+    if (!data.dayPhotos || data.dayPhotos.length === 0) {
+      el.innerHTML = '<div class="photo-empty">사진이 없습니다</div>';
+      return;
+    }
+    data.dayPhotos.forEach(day => {
+      const sec = document.createElement('div');
+      sec.className = 'photo-day-section';
+
+      const label = document.createElement('div');
+      label.className = 'photo-day-label';
+      label.innerHTML = day.label;
+      sec.appendChild(label);
+
+      // 첫 사진은 크게, 나머지 3칸 그리드
+      if (day.photos.length > 0) {
+        const featuredWrap = document.createElement('div');
+        featuredWrap.className = 'photo-grid-featured';
+
+        const feat = document.createElement('div');
+        feat.className = 'pg-feat';
+        feat.style.background = day.photos[0].bg;
+        feat.style.borderRadius = '4px';
+        feat.innerHTML = '<span style="font-size:32px;">' + day.photos[0].emoji + '</span>';
+        featuredWrap.appendChild(feat);
+
+        // 오른쪽 2개
+        const rightCol = document.createElement('div');
+        rightCol.style.cssText = 'display:flex;flex-direction:column;gap:2px;';
+        for (let i = 1; i <= 2; i++) {
+          const p = day.photos[i];
+          if (!p) { rightCol.innerHTML += '<div style="flex:1;background:rgba(255,255,255,0.02);border-radius:4px;"></div>'; continue; }
+          const cell = document.createElement('div');
+          cell.style.cssText = 'flex:1;display:flex;align-items:center;justify-content:center;font-size:20px;border-radius:4px;';
+          cell.style.background = p.bg;
+          cell.innerHTML = p.emoji;
+          rightCol.appendChild(cell);
+        }
+        featuredWrap.appendChild(rightCol);
+        sec.appendChild(featuredWrap);
+
+        // 나머지 3칸 그리드
+        if (day.photos.length > 3) {
+          const grid = document.createElement('div');
+          grid.className = 'photo-grid-3';
+          grid.style.marginTop = '2px';
+          for (let i = 3; i < day.photos.length; i++) {
+            const p = day.photos[i];
+            const cell = document.createElement('div');
+            cell.className = 'pg-cell';
+            cell.style.background = p.bg;
+            cell.innerHTML = '<span style="font-size:20px;">' + p.emoji + '</span><div class="pg-cell-label">' + p.label + '</div>';
+            grid.appendChild(cell);
+          }
+          sec.appendChild(grid);
+        }
+      }
+      el.appendChild(sec);
+    });
+
+  } else {
+    // 카테고리별 그리드
+    const photos = data.catPhotos ? (data.catPhotos[cat] || []) : [];
+    if (photos.length === 0) {
+      el.innerHTML = '<div class="photo-empty">' + cat + ' 사진이 없습니다</div>';
+      return;
+    }
+    const sec = document.createElement('div');
+    sec.className = 'photo-day-section';
+    const grid = document.createElement('div');
+    grid.className = 'photo-grid-3';
+    photos.forEach(p => {
+      const cell = document.createElement('div');
+      cell.className = 'pg-cell';
+      cell.style.background = p.bg;
+      cell.innerHTML = '<span style="font-size:22px;">' + p.emoji + '</span><div class="pg-cell-label">' + p.label + '</div>';
+      grid.appendChild(cell);
+    });
+    sec.appendChild(grid);
+    el.appendChild(sec);
+  }
+}
+
+function closeTicket() {
+  const panel = document.getElementById('letterPanel');
+  panel.classList.remove('visible');
+  setTimeout(() => {
+    const overlay = document.getElementById('ticket-tear-overlay');
+    overlay.classList.remove('open');
+    document.getElementById('tearTopWrap').classList.remove('tearing');
+    document.getElementById('tearBotWrap').classList.remove('tearing');
+    document.getElementById('tearTopClone').innerHTML = '';
+    document.getElementById('tearBotClone').innerHTML = '';
+  }, 340);
+}
+
+// 슬라이더 초기화 재실행 (DOM ready 후)
+document.addEventListener('DOMContentLoaded', () => {
+  const slider = document.getElementById('ticketSlider');
+  const dots = document.querySelectorAll('.slider-dot');
+  if (slider) {
+    slider.addEventListener('scroll', () => {
+      const idx = Math.round(slider.scrollLeft / 314);
+      dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+    }, {passive: true});
+  }
+});
+
+// Live Tracker map initialization
+document.addEventListener("DOMContentLoaded", () => {
+  loadFlightWeather();
+  const SVG_W = 780, SVG_H = 680;
+  const ICN = [126.4505, 37.4692];
+  const NRT = [140.3864, 35.7653];
+
+  const routeWaypoints = [
+    [126.4505,37.4692],[127.4,37.85],[128.4,38.15],
+    [129.5,38.38],[130.7,38.5],[131.9,38.45],
+    [133.1,38.2],[134.4,37.75],[135.7,37.1],
+    [137.0,36.4],[138.3,35.95],[139.4,35.78],
+    [140.3864,35.7653]
+  ];
+
+  const svgElem = document.getElementById('mapSvg');
+  if(!svgElem) return;
+  const svg = d3.select(svgElem).attr('viewBox', `0 0 ${SVG_W} ${SVG_H}`).style('background','#050d1a');
+
+  const centerLon = (ICN[0]+NRT[0])/2; 
+  const centerLat = (ICN[1]+NRT[1])/2; 
+
+  const projection = d3.geoMercator().center([centerLon, centerLat]).scale(2200).translate([SVG_W/2, SVG_H/2]);
+  const path = d3.geoPath().projection(projection);
+
+  // Stars
+  const starData = Array.from({length:140},()=>({
+    x: Math.random()*SVG_W, y: Math.random()*SVG_H,
+    r: Math.random()*1.4+0.3, a: Math.random()*0.6+0.1
+  }));
+  const starGroup = svg.append('g').attr('class','stars');
+  starData.forEach(s=>{
+    starGroup.append('circle').attr('cx',s.x).attr('cy',s.y).attr('r',s.r).attr('fill','#e2e8f0').attr('opacity',s.a);
+  });
+
+  const gridGroup = svg.append('g');
+  for(let lon=112;lon<=150;lon+=2){
+    const line = d3.geoPath().projection(projection)({type:'LineString',coordinates:[[lon,25],[lon,50]]});
+    gridGroup.append('path').attr('d',line).attr('stroke','rgba(255,255,255,0.04)').attr('stroke-width',0.8).attr('fill','none');
+  }
+  for(let lat=28;lat<=46;lat+=2){
+    const line = d3.geoPath().projection(projection)({type:'LineString',coordinates:[[108,lat],[155,lat]]});
+    gridGroup.append('path').attr('d',line).attr('stroke','rgba(255,255,255,0.04)').attr('stroke-width',0.8).attr('fill','none');
+  }
+
+  fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json')
+    .then(r=>r.json())
+    .then(world=>{
+      const loader = document.getElementById('mapLoading');
+      if(loader) loader.style.display='none';
+
+      const countries = topojson.feature(world, world.objects.countries);
+
+      const landGroup = svg.append('g');
+      landGroup.selectAll('path')
+        .data(countries.features)
+        .enter().append('path')
+          .attr('d', path)
+          .attr('fill', d => {
+            const id = +d.id;
+            if(id===410||id===408) return '#1f3a5c'; 
+            if(id===392) return '#1a3050'; 
+            if(id===156) return '#162840'; 
+            if(id===643) return '#12253a'; 
+            return '#0e1f30';
+          })
+          .attr('stroke', d => {
+            const id = +d.id;
+            if(id===410||id===408) return '#3a6a9a';
+            if(id===392) return '#2a5080';
+            return '#1a3550';
+          })
+          .attr('stroke-width', d=>{
+            const id=+d.id;
+            if(id===410||id===408||id===392) return 1.2;
+            return 0.6;
+          });
+
+      svg.append('path')
+        .datum(topojson.mesh(world, world.objects.countries, (a,b)=>a!==b))
+        .attr('d', path).attr('fill','none').attr('stroke','rgba(255,255,255,0.07)').attr('stroke-width',0.8);
+
+      const seaLabels = [
+        {lon:131.5,lat:40.5,text:'동  해',sub:'East Sea',size:16},
+        {lon:123.5,lat:35.5,text:'서  해',sub:'West Sea',size:14},
+        {lon:135.5,lat:33.5,text:'태평양',sub:'Pacific Ocean',size:12},
+      ];
+      seaLabels.forEach(l=>{
+        const [px,py] = projection([l.lon,l.lat]);
+        svg.append('text').attr('x',px).attr('y',py).attr('text-anchor','middle').attr('fill','rgba(147,197,253,0.4)').attr('font-size',l.size).attr('font-family','-apple-system').attr('font-weight','bold').text(l.text);
+        svg.append('text').attr('x',px).attr('y',py+15).attr('text-anchor','middle').attr('fill','rgba(147,197,253,0.2)').attr('font-size',10).attr('font-family','-apple-system').text(l.sub);
+      });
+
+      const cities = [
+        {coord:ICN, label:'서울·인천', anchor:'end', dx:-10},
+        {coord:NRT, label:'도쿄·나리타', anchor:'start', dx:10},
+        {coord:[126.98,37.57], label:'Seoul', anchor:'end', dx:-8, size:10, color:'rgba(200,220,255,0.35)'},
+        {coord:[139.69,35.69], label:'Tokyo', anchor:'start', dx:8, size:10, color:'rgba(200,220,255,0.35)'},
+      ];
+
+      const routeGeo = {type:'LineString', coordinates: routeWaypoints};
+      svg.append('path')
+        .datum(routeGeo).attr('d', path).attr('fill','none').attr('stroke','rgba(96,165,250,0.2)').attr('stroke-width',2.5).attr('stroke-dasharray','8,8');
+
+      const defs = svg.append('defs');
+      const filter = defs.append('filter').attr('id','glow');
+      filter.append('feGaussianBlur').attr('stdDeviation','3').attr('result','blur');
+      const merge = filter.append('feMerge');
+      merge.append('feMergeNode').attr('in','blur');
+      merge.append('feMergeNode').attr('in','SourceGraphic');
+
+      const flownPath = svg.append('path').attr('fill','none').attr('stroke','#60a5fa').attr('stroke-width',2.8).attr('filter','url(#glow)');
+
+      function drawAirport(coord, color, pulseColor, isDestination){
+        const [px,py] = projection(coord);
+        const g = svg.append('g');
+        if(isDestination){
+          g.append('circle').attr('cx',px).attr('cy',py).attr('r',14).attr('fill','none').attr('stroke',pulseColor).attr('stroke-width',1.5).attr('opacity',0.3).attr('class','ring1');
+          g.append('circle').attr('cx',px).attr('cy',py).attr('r',8).attr('fill','none').attr('stroke',pulseColor).attr('stroke-width',1.5).attr('opacity',0.5).attr('class','ring2');
+        }
+        g.append('circle').attr('cx',px).attr('cy',py).attr('r',5).attr('fill',color).attr('stroke','#fff').attr('stroke-width',1.2);
+        return g;
+      }
+
+      drawAirport(ICN,'#94a3b8','#94a3b8',false);
+      drawAirport(NRT,'#34d399','#34d399',true);
+
+      cities.forEach(c=>{
+        const [px,py]=projection(c.coord);
+        svg.append('text').attr('x',px+(c.dx||0)).attr('y',py+4).attr('text-anchor',c.anchor||'middle').attr('fill',c.color||'rgba(203,213,225,0.85)').attr('font-size',c.size||13).attr('font-family','-apple-system').attr('font-weight','bold').text(c.label);
+      });
+
+      const planeG = svg.append('g');
+      const planeGlow = planeG.append('circle').attr('r',28).attr('fill','rgba(96,165,250,0.25)');
+      const planePath = planeG.append('g');
+      planePath.append('ellipse').attr('rx',14).attr('ry',4).attr('fill','#ffffff');
+      planePath.append('polygon').attr('points','2,-2 -4,-16 -9,-13 -4,-2').attr('fill','#ffffff');
+      planePath.append('polygon').attr('points','2,2 -4,16 -9,13 -4,2').attr('fill','#ffffff');
+      planePath.append('polygon').attr('points','-8,-1 -11,-7 -14,-6 -10,-1').attr('fill','#ffffff');
+      planePath.append('polygon').attr('points','-8,1 -11,7 -14,6 -10,1').attr('fill','#ffffff');
+
+      let progress = 0.62, dir = 1;
+      function lerp(a,b,t){return a+(b-a)*t}
+      function getPos(p){
+        const tot=routeWaypoints.length-1;
+        const s=p*tot;
+        const i=Math.min(Math.floor(s),tot-1);
+        const f=s-i;
+        return [lerp(routeWaypoints[i][0],routeWaypoints[i+1][0],f),
+                lerp(routeWaypoints[i][1],routeWaypoints[i+1][1],f)];
+      }
+      function getAngleDeg(p){
+        const d=0.006;
+        const p1=getPos(Math.max(0,p-d)), p2=getPos(Math.min(1,p+d));
+        const [x1,y1]=projection(p1), [x2,y2]=projection(p2);
+        return Math.atan2(y2-y1,x2-x1)*180/Math.PI;
+      }
+
+      function tick(){
+        progress+=0.00022*dir;
+        if(progress>0.70)dir=-1;
+        if(progress<0.54)dir=1;
+
+        const segIdx=Math.floor(progress*(routeWaypoints.length-1));
+        const segFrac=progress*(routeWaypoints.length-1)-segIdx;
+        const traveled=[...routeWaypoints.slice(0,segIdx+1)];
+        if(segIdx<routeWaypoints.length-1){
+          const a=routeWaypoints[segIdx], b=routeWaypoints[segIdx+1];
+          traveled.push([lerp(a[0],b[0],segFrac),lerp(a[1],b[1],segFrac)]);
+        }
+        flownPath.datum({type:'LineString',coordinates:traveled}).attr('d',path);
+
+        const geo=getPos(progress);
+        const [px,py]=projection(geo);
+        const angleDeg=getAngleDeg(progress);
+        planeGlow.attr('cx',px).attr('cy',py);
+        planeG.attr('transform',`translate(${px},${py})`);
+        planePath.attr('transform',`rotate(${angleDeg})`);
+
+        const t=Date.now()/600;
+        svg.selectAll('.ring1').attr('r',12+Math.sin(t)*4).attr('opacity',0.2+Math.sin(t)*0.15);
+        svg.selectAll('.ring2').attr('r',7+Math.sin(t+1)*2).attr('opacity',0.4+Math.sin(t)*0.2);
+
+        const pct=Math.round(progress*100);
+        document.getElementById('pctVal').innerHTML=pct+'<span class="tk-stat-u">%</span>';
+        document.getElementById('progFill').style.width=pct+'%';
+        document.getElementById('progPlane').style.left=pct+'%';
+        document.getElementById('remTime').textContent=Math.round(145*(1-progress))+'분';
+
+        requestAnimationFrame(tick);
+      }
+      tick();
+    })
+    .catch(e=>{
+      const loader = document.getElementById('mapLoading');
+      if(loader) loader.textContent='지도 로딩 실패 — 네트워크 확인 필요';
+      console.error(e);
+    });
+});
+
+function showPlanner() {
+  const w = document.getElementById('planner-wrap');
+  if (w) w.style.display = 'flex';
+}
+function hidePlanner() {
+  const w = document.getElementById('planner-wrap');
+  if (w) w.style.display = 'none';
+}
+
+// --- QR SCANNER ---
+let html5QrcodeScanner = null;
+function startScanner() {
+  const modal = document.getElementById('qr-modal');
+  modal.style.display = 'flex';
+  if (!html5QrcodeScanner) {
+    html5QrcodeScanner = new Html5QrcodeScanner("qr-reader", { fps: 10, qrbox: {width: 250, height: 250} }, false);
+  }
+  html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+}
+function onScanSuccess(decodedText, decodedResult) {
+  html5QrcodeScanner.clear();
+  document.getElementById('qr-modal').style.display = 'none';
+  alert("항공권 스캔 성공!\n데이터: " + decodedText);
+}
+function onScanFailure(error) {
+  // Ignore continuous scan errors
+}
+function stopScanner() {
+  if (html5QrcodeScanner) html5QrcodeScanner.clear();
+  document.getElementById('qr-modal').style.display = 'none';
+}
+
+// --- GOOGLE CUSTOM SEARCH ---
+// --- GOOGLE CUSTOM SEARCH ---
+// Google Maps 로드 완료 콜백
+function initMaps() {
+  window._mapsReady = true;
+  // 지연된 Places 검색 있으면 실행
+  if (window._pendingPlacesQueue) {
+    window._pendingPlacesQueue.forEach(fn => fn());
+    window._pendingPlacesQueue = null;
+  }
+}
+
+// Maps 준비될 때까지 대기
+function waitForMaps(fn) {
+  if (window._mapsReady && typeof google !== 'undefined' && google.maps && google.maps.places) {
+    fn();
+  } else {
+    window._pendingPlacesQueue = window._pendingPlacesQueue || [];
+    window._pendingPlacesQueue.push(fn);
+    // fallback: 3초 후 강제 실행
+    setTimeout(() => {
+      if (!window._mapsReady) fn();
+    }, 3000);
+  }
+}
+
+const MAPS_KEY = "AIzaSyD35E-qA9N9BQrUFybsQ1pxexiL8VtgKQE";
+const GROQ_KEY = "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";
+const placeStore = {};
+
+// 깨진 문자 제거
+function cleanText(str) {
+  if (!str) return str;
+  return str.replace(/[^가-힣ᄀ-ᇿ㄰-㆏ -~°‘-’“-”…！-｠　-〿一-鿿぀-ヿ]/g, '').trim();
+}
+function cleanObj(obj) {
+  if (typeof obj === 'string') return cleanText(obj);
+  if (Array.isArray(obj)) return obj.map(cleanObj);
+  if (obj && typeof obj === 'object') { const c={}; for(const k in obj) c[k]=cleanObj(obj[k]); return c; }
+  return obj;
+}
+
+// Groq API 호출 (CORS 허용, 빠름)
+async function callGroq(prompt, maxTokens) {
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + GROQ_KEY },
+    body: JSON.stringify({
+      model: 'llama-3.3-70b-versatile',
+      max_tokens: maxTokens || 2000,
+      messages: [{ role: 'user', content: prompt }]
+    })
+  });
+  const d = await res.json();
+  return d.choices?.[0]?.message?.content || '';
+}
+
+// Places Text Search (좌표 기반 정확한 검색)
+async function searchPlaceByText(query, locationBias) {
+  let url = 'https://maps.googleapis.com/maps/api/place/textsearch/json?query='
+    + encodeURIComponent(query) + '&key=' + MAPS_KEY;
+  if (locationBias) {
+    url += '&location=' + locationBias.lat + ',' + locationBias.lng + '&radius=1000';
+  }
+  // CORS 우회: Places JS SDK 사용
+  return new Promise((resolve) => {
+    const service = new google.maps.places.PlacesService(document.createElement('div'));
+    const req = { query: query, fields: ['name','place_id','rating','user_ratings_total','photos','geometry','opening_hours','price_level'] };
+    if (locationBias) req.location = new google.maps.LatLng(locationBias.lat, locationBias.lng);
+    service.findPlaceFromQuery(req, (results, status) => {
+      if (status === google.maps.places.PlacesServiceStatus.OK && results?.length > 0) {
+        // 좌표 검증 - 요청 지역과 실제 위치가 맞는지 확인
+        if (locationBias && results[0].geometry) {
+          const placeLat = results[0].geometry.location.lat();
+          const placeLng = results[0].geometry.location.lng();
+          const dist = Math.sqrt(
+            Math.pow((placeLat - locationBias.lat) * 111, 2) +
+            Math.pow((placeLng - locationBias.lng) * 91, 2)
+          );
+          // 2km 이상 떨어지면 null 반환 (엉뚱한 장소 필터링)
+          if (dist > 2) { resolve(null); return; }
+        }
+        // getDetails로 사진 포함 상세 정보
+        service.getDetails({
+          placeId: results[0].place_id,
+          fields: ['name','rating','user_ratings_total','photos','geometry','opening_hours','price_level','vicinity']
+        }, (detail, dStatus) => {
+          resolve(dStatus === google.maps.places.PlacesServiceStatus.OK ? detail : results[0]);
+        });
+      } else resolve(null);
+    });
+  });
+}
+
+
+// 날씨 아이콘
+const WMO_ICON_DAY   = {0:'☀️',1:'🌤️',2:'⛅',3:'☁️',45:'🌫️',48:'🌫️',51:'🌦️',53:'🌦️',55:'🌧️',61:'🌧️',63:'🌧️',65:'🌧️',71:'🌨️',73:'🌨️',75:'❄️',80:'🌦️',81:'🌧️',82:'⛈️',95:'⛈️',96:'⛈️',99:'⛈️'};
+const WMO_ICON_NIGHT = {0:'🌙✨',1:'🌙',2:'🌑',3:'☁️',45:'🌫️',48:'🌫️',51:'🌦️',53:'🌦️',55:'🌧️',61:'🌧️',63:'🌧️',65:'🌧️',71:'🌨️',73:'🌨️',75:'❄️',80:'🌧️',81:'🌧️',82:'⛈️',95:'⛈️',96:'⛈️',99:'⛈️'};
+const WMO_KO = {0:'맑음',1:'대체로 맑음',2:'구름 조금',3:'흐림',45:'안개',48:'안개',51:'이슬비',53:'이슬비',55:'이슬비',61:'비',63:'비',65:'강한 비',71:'눈',73:'눈',75:'강한 눈',80:'소나기',81:'소나기',82:'강한 소나기',95:'뇌우',96:'뇌우',99:'강한 뇌우'};
+const WMO_ICON = WMO_ICON_DAY;
+function getWxIcon(code, hour) {
+  const h = (hour===undefined) ? new Date().getHours() : hour;
+  return (h<6||h>=18) ? (WMO_ICON_NIGHT[code]||'🌙') : (WMO_ICON_DAY[code]||'🌡️');
+}
+
+async function fetchWx(lat, lon) {
+  const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current=temperature_2m,apparent_temperature,weathercode,windspeed_10m,precipitation_probability&hourly=temperature_2m,weathercode&daily=weathercode,temperature_2m_max,temperature_2m_min&timezone=Asia%2FTokyo&forecast_days=5');
+  return r.json();
+}
+
+async function loadFlightWeather() {
+  const el = document.getElementById('wx-flight-container');
+  if (!el) return;
+  try {
+    const [tk, icn] = await Promise.all([fetchWx(35.6762,139.6503), fetchWx(37.4602,126.4407)]);
+    const mkCard = (data, flag, label) => {
+      const c = data.current;
+      return '<div class="tk-wx-card">' +
+        '<div class="tk-wx-city">'+flag+' '+label+'</div>' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;margin:2px 0;">' +
+        '<div class="tk-wx-temp">'+Math.round(c.temperature_2m)+'°C</div>' +
+        '<div style="font-size:22px;">'+getWxIcon(c.weathercode)+'</div></div>' +
+        '<div class="tk-wx-desc">'+(WMO_KO[c.weathercode]||'')+' · 체감 '+Math.round(c.apparent_temperature)+'°</div>' +
+        '</div>';
+    };
+    el.innerHTML = '<div class="tk-wx-row">'+mkCard(icn,'🇰🇷','서울 인천 출발지')+mkCard(tk,'🇯🇵','도쿄 나리타 도착지')+'</div>';
+  } catch(e) { el.innerHTML = '<div class="tk-wx-row"><div class="tk-wx-card"><div class="tk-wx-city">날씨 로드 실패</div><div class="tk-wx-temp">--°</div></div></div>'; }
+}
+
+async function showWeatherCard(container) {
+  container.innerHTML = '<p style="font-size:12px;color:rgba(255,255,255,0.5);text-align:center;margin:10px 0;">🌤 날씨 불러오는 중...</p>';
+  try {
+    const data = await fetchWx(35.6762,139.6503);
+    const cur = data.current, daily = data.daily, hourly = data.hourly;
+    const nowH = new Date().getHours();
+    const curIcon = getWxIcon(cur.weathercode, nowH);
+    const dayNames = ['일','월','화','수','목','금','토'];
+    const hourSlots = [];
+    for(let i=0;i<8;i++){
+      const idx = nowH+i;
+      if(idx<hourly.temperature_2m.length) {
+        const sh = idx%24;
+        hourSlots.push({h:i===0?'지금':sh+'시', icon:getWxIcon(hourly.weathercode[idx],sh), temp:Math.round(hourly.temperature_2m[idx])});
+      }
+    }
+    let html = '<div style="border-radius:22px;overflow:hidden;background:linear-gradient(170deg,#1b3f6b 0%,#0d2137 50%,#091524 100%);border:0.5px solid rgba(255,255,255,0.09);">';
+    html += '<div style="padding:22px 22px 14px;"><div style="display:flex;justify-content:space-between;align-items:flex-start;">' +
+      '<div><p style="font-size:11px;color:rgba(255,255,255,0.5);margin:0 0 2px;">🗼 도쿄 · 현재 날씨</p>' +
+      '<p style="font-size:64px;font-weight:100;color:#fff;margin:0;line-height:1;letter-spacing:-4px;">'+Math.round(cur.temperature_2m)+'<span style="font-size:32px;font-weight:200;">°</span></p>' +
+      '<p style="font-size:14px;color:rgba(255,255,255,0.75);margin:6px 0 2px;">'+(WMO_KO[cur.weathercode]||'')+'</p>' +
+      '<p style="font-size:11px;color:rgba(255,255,255,0.4);margin:0;">최고 '+Math.round(daily.temperature_2m_max[0])+'° / 최저 '+Math.round(daily.temperature_2m_min[0])+'° · 체감 '+Math.round(cur.apparent_temperature)+'°</p>' +
+      '</div><div style="font-size:64px;margin-top:4px;">'+curIcon+'</div></div></div>';
+    html += '<div style="padding:12px 14px;border-top:0.5px solid rgba(255,255,255,0.06);"><p style="font-size:9px;font-weight:600;color:rgba(255,255,255,0.3);letter-spacing:1.2px;margin:0 0 10px;">시간별 예보</p><div style="display:flex;gap:3px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;">';
+    hourSlots.forEach((s,i) => {
+      const a = i===0;
+      html += '<div style="flex-shrink:0;text-align:center;padding:8px 11px;border-radius:14px;'+(a?'background:rgba(255,255,255,0.14);border:0.5px solid rgba(255,255,255,0.18);':'')+'">' +
+        '<p style="font-size:10px;color:rgba(255,255,255,'+(a?'0.95':'0.45')+');margin:0 0 5px;">'+s.h+'</p>' +
+        '<div style="font-size:20px;margin-bottom:5px;">'+s.icon+'</div>' +
+        '<p style="font-size:12px;font-weight:600;color:#fff;margin:0;">'+s.temp+'°</p></div>';
+    });
+    html += '</div></div>';
+    html += '<div style="padding:10px 18px;border-top:0.5px solid rgba(255,255,255,0.06);"><p style="font-size:9px;font-weight:600;color:rgba(255,255,255,0.3);letter-spacing:1.2px;margin:0 0 8px;">5일 예보</p>';
+    const allMax=Math.max(...daily.temperature_2m_max), allMin=Math.min(...daily.temperature_2m_min), range=allMax-allMin||1;
+    for(let i=0;i<5;i++){
+      const max=Math.round(daily.temperature_2m_max[i]), min=Math.round(daily.temperature_2m_min[i]);
+      const icon=getWxIcon(daily.weathercode[i],12);
+      const date=new Date(daily.time[i]);
+      const name=i===0?'오늘':i===1?'내일':dayNames[date.getDay()];
+      const left=Math.round(((min-allMin)/range)*60)+'%', width=Math.round(((max-min)/range)*60)+'%';
+      html += '<div style="display:flex;align-items:center;padding:7px 0;'+(i<4?'border-bottom:0.5px solid rgba(255,255,255,0.04);':'')+'">' +
+        '<span style="font-size:12px;color:rgba(255,255,255,0.75);width:36px;">'+name+'</span>' +
+        '<span style="font-size:18px;margin:0 10px;">'+icon+'</span>' +
+        '<div style="flex:1;background:rgba(255,255,255,0.08);border-radius:4px;height:4px;position:relative;"><div style="position:absolute;left:'+left+';width:'+width+';height:100%;background:linear-gradient(90deg,#4fc3f7,#ffcc02);border-radius:4px;"></div></div>' +
+        '<span style="font-size:12px;color:rgba(255,255,255,0.4);width:28px;text-align:right;margin-left:8px;">'+min+'°</span>' +
+        '<span style="font-size:12px;font-weight:600;color:#fff;width:28px;text-align:right;margin-left:4px;">'+max+'°</span></div>';
+    }
+    html += '</div>';
+    html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:1px;padding:4px 10px 14px;">';
+    [['💨 바람',Math.round(cur.windspeed_10m)+' km/h'],['☔ 강수확률',(cur.precipitation_probability||0)+'%'],['🌡 체감',Math.round(cur.apparent_temperature)+'°C'],['📅 최저/최고',Math.round(daily.temperature_2m_min[0])+'° / '+Math.round(daily.temperature_2m_max[0])+'°']].forEach(d => {
+      html += '<div style="background:rgba(255,255,255,0.05);border-radius:14px;padding:12px;margin:4px;">' +
+        '<p style="font-size:9px;color:rgba(255,255,255,0.35);margin:0 0 4px;">'+d[0]+'</p>' +
+        '<p style="font-size:16px;font-weight:500;color:#fff;margin:0;">'+d[1]+'</p></div>';
+    });
+    html += '</div></div>';
+    container.innerHTML = html;
+  } catch(e) { container.innerHTML = '<p style="font-size:12px;color:#ff5252;text-align:center;margin:10px 0;">날씨 로드 실패: '+e.message+'</p>'; }
+}
+
+// Google Places
+// Places Text Search - 검색어로 실제 장소 목록 검색 (연관성 핵심)
+function searchPlacesByText(query, callback) {
+  if (typeof google === 'undefined' || !google.maps) { callback([]); return; }
+  const service = new google.maps.places.PlacesService(document.createElement('div'));
+  service.textSearch({
+    query: query + ' tokyo',
+    language: 'ko'
+  }, function(results, status) {
+    if (status === google.maps.places.PlacesServiceStatus.OK && results) {
+      callback(results.slice(0, 5));
+    } else {
+      callback([]);
+    }
+  });
+}
+
+// Place Details - place_id로 상세 정보 가져오기
+function getPlaceDetails(placeId, callback) {
+  if (typeof google === 'undefined' || !google.maps) { callback(null); return; }
+  const service = new google.maps.places.PlacesService(document.createElement('div'));
+  service.getDetails({
+    placeId: placeId,
+    fields: ['name','rating','user_ratings_total','photos','geometry','opening_hours',
+             'price_level','formatted_address','website','formatted_phone_number',
+             'reviews','types','editorial_summary']
+  }, function(result, status) {
+    callback(status === google.maps.places.PlacesServiceStatus.OK ? result : null);
+  });
+}
+
+
+// 도쿄 주요 지역 좌표
+const TOKYO_AREAS = {
+  '신주쿠': {lat:35.6896,lng:139.7006}, '신주쿠역': {lat:35.6896,lng:139.7006}, 'shinjuku': {lat:35.6896,lng:139.7006},
+  '시부야': {lat:35.6580,lng:139.7016}, '시부야역': {lat:35.6580,lng:139.7016}, 'shibuya': {lat:35.6580,lng:139.7016},
+  '아키하바라': {lat:35.6984,lng:139.7731}, '아키하바라역': {lat:35.6984,lng:139.7731}, 'akihabara': {lat:35.6984,lng:139.7731},
+  '롯폰기': {lat:35.6628,lng:139.7314}, 'roppongi': {lat:35.6628,lng:139.7314},
+  '우에노': {lat:35.7141,lng:139.7774}, '우에노역': {lat:35.7141,lng:139.7774}, 'ueno': {lat:35.7141,lng:139.7774},
+  '아사쿠사': {lat:35.7147,lng:139.7967}, 'asakusa': {lat:35.7147,lng:139.7967},
+  '긴자': {lat:35.6717,lng:139.7640}, 'ginza': {lat:35.6717,lng:139.7640},
+  '하라주쿠': {lat:35.6702,lng:139.7026}, 'harajuku': {lat:35.6702,lng:139.7026},
+  '이케부쿠로': {lat:35.7295,lng:139.7109}, '이케부쿠로역': {lat:35.7295,lng:139.7109}, 'ikebukuro': {lat:35.7295,lng:139.7109},
+  '시모키타자와': {lat:35.6613,lng:139.6677}, 'shimokitazawa': {lat:35.6613,lng:139.6677},
+  '오다이바': {lat:35.6267,lng:139.7750}, 'odaiba': {lat:35.6267,lng:139.7750},
+  '나카메구로': {lat:35.6442,lng:139.6986}, 'nakameguro': {lat:35.6442,lng:139.6986},
+  '에비스': {lat:35.6469,lng:139.7101}, 'ebisu': {lat:35.6469,lng:139.7101},
+  '미나토': {lat:35.6581,lng:139.7514}, 'minato': {lat:35.6581,lng:139.7514},
+  '도쿄': {lat:35.6762,lng:139.6503}, 'tokyo': {lat:35.6762,lng:139.6503},
+  '다이토': {lat:35.7126,lng:139.7815}, '스미다': {lat:35.7073,lng:139.8013},
+  '세타가야': {lat:35.6464,lng:139.6534}, '메구로': {lat:35.6330,lng:139.7157},
+};
+
+function getAreaCoords(areaText) {
+  if (!areaText) return null;
+  const lower = areaText.toLowerCase();
+  for (const key in TOKYO_AREAS) {
+    if (lower.includes(key.toLowerCase()) || areaText.includes(key)) return TOKYO_AREAS[key];
+  }
+  return null;
+}
+
+// 좌표 기반 nearbySearch
+function searchPlaceNearby(placeName, coords, type, callback) {
+  if (typeof google === 'undefined' || !google.maps) { callback(null); return; }
+  const service = new google.maps.places.PlacesService(document.createElement('div'));
+  service.nearbySearch({
+    location: coords,
+    radius: 800,
+    keyword: placeName,
+    type: type || ['restaurant','tourist_attraction','food']
+  }, function(results, status) {
+    if (status === google.maps.places.PlacesServiceStatus.OK && results && results.length > 0) {
+      // 상세 정보(사진 포함) 가져오기
+      service.getDetails({
+        placeId: results[0].place_id,
+        fields: ['name','rating','user_ratings_total','photos','geometry','opening_hours','price_level']
+      }, function(detail, dStatus) {
+        callback(dStatus === google.maps.places.PlacesServiceStatus.OK ? detail : results[0]);
+      });
+    } else {
+      callback(null);
+    }
+  });
+}
+
+function fetchGooglePlaceData(placeName, area, callback) {
+  waitForMaps(function() {
+  if (typeof google === 'undefined' || !google.maps) { callback(null); return; }
+
+  // 지역 좌표가 있으면 nearbySearch (정확도 높음)
+  const coords = getAreaCoords(area || placeName);
+  if (coords) {
+    searchPlaceNearby(placeName, coords, null, function(place) {
+      if (place && place.photos) { callback(place); return; }
+      // nearbySearch 실패시 findPlaceFromQuery fallback
+      fallbackFindPlace(placeName, area, callback);
+    });
+  } else {
+    fallbackFindPlace(placeName, area, callback);
+  }
+  }); // waitForMaps
+}
+
+function fallbackFindPlace(placeName, area, callback) {
+  const service = new google.maps.places.PlacesService(document.createElement('div'));
+  const query = (area?area+' ':'')+placeName+' tokyo japan';
+  service.findPlaceFromQuery({
+    query: query,
+    fields: ['place_id','name','rating','user_ratings_total','photos','geometry','opening_hours','price_level']
+  }, function(results, status) {
+    if (status===google.maps.places.PlacesServiceStatus.OK && results && results.length>0) {
+      // getDetails로 사진 포함 상세 정보 가져오기
+      service.getDetails({
+        placeId: results[0].place_id,
+        fields: ['name','rating','user_ratings_total','photos','geometry','opening_hours','price_level']
+      }, function(detail, dStatus) {
+        callback(dStatus===google.maps.places.PlacesServiceStatus.OK ? detail : results[0]);
+      });
+    } else {
+      callback(null);
+    }
+  });
+}
+function getPlacePhotoUrl(place, maxWidth) {
+  if (place && place.photos && place.photos.length>0) return place.photos[0].getUrl({maxWidth:maxWidth||600});
+  return null;
+}
+function getPlacePhotoUrls(place, maxWidth, count) {
+  if (!place || !place.photos) return [];
+  return place.photos.slice(0, count||5).map(p => p.getUrl({maxWidth:maxWidth||400}));
+}
+function getUnsplashUrl(name, w, h) {
+  return 'https://source.unsplash.com/featured/'+w+'x'+h+'/?'+encodeURIComponent((name||'tokyo')+' japan')+'&sig='+Math.floor(Math.random()*9999);
+}
+
+// 검색
+async function handleSearch(event) {
+  if (event.key!=='Enter') return;
+  const query = event.target.value;
+  if (!query.trim()) return;
+  const container = document.getElementById('search-results-container');
+  container.style.display = 'flex';
+  const wxKeys = ['날씨','기온','비','눈','맑음','흐림','기상','weather','온도','강수','우산','덥','춥'];
+  if (wxKeys.some(k=>query.includes(k))) { return showWeatherCard(container); }
+  container.innerHTML = '<p style="font-size:12px;color:rgba(255,255,255,0.5);text-align:center;margin:10px 0;">검색 중...</p>';
+  try {
+    const raw = await callGroq(
+      '여행 검색 도우미. 반드시 한국어로만 답변. 일본어 금지. 순수 JSON 배열만 반환(마크다운 없음): [{"title":"제목","snippet":"설명 2문장","emoji":"이모지"}]\n검색어: ' + query,
+      800
+    );
+    let items = [];
+    try { items = cleanObj(JSON.parse(raw.replace(/```json|```/g,'').trim())); } catch(e) {}
+    if (items.length>0) {
+      let html = '<p style="font-size:11px;font-weight:600;color:rgba(255,255,255,0.5);margin:0 0 8px 4px;">AI 검색 결과</p>';
+      items.forEach(item => {
+        html += '<div class="card" style="padding:14px;background:#1a1c2e;border:0.5px solid rgba(123,156,255,0.1);margin-bottom:8px;">' +
+          '<p style="font-size:13px;font-weight:700;color:#7b9cff;margin:0 0 6px;">'+item.emoji+' '+item.title+'</p>' +
+          '<p style="font-size:11px;color:rgba(255,255,255,0.7);margin:0;line-height:1.6;">'+item.snippet+'</p></div>';
+      });
+      container.innerHTML = html;
+    } else { container.innerHTML = '<p style="font-size:12px;color:rgba(255,255,255,0.5);text-align:center;margin:10px 0;">결과가 없습니다.</p>'; }
+  } catch(e) { container.innerHTML = '<p style="font-size:12px;color:#ff5252;text-align:center;margin:10px 0;">오류 발생</p>'; }
+}
+
+// 동선 플래너
+async function generateItinerary() {
+  const inputEl = document.getElementById('ai-prompt-input');
+  const query = inputEl.value.trim();
+  if (!query) return;
+  inputEl.value = '';
+  const container = document.getElementById('ai-chat-content');
+
+  const userBubble = document.createElement('div');
+  userBubble.style.cssText = 'background:#1C1F2E;border-radius:16px 16px 16px 4px;padding:11px 14px;margin-right:40px;margin-bottom:12px;margin-top:16px;';
+  const userText = document.createElement('p');
+  userText.style.cssText = 'font-size:12px;color:rgba(232,234,240,0.75);line-height:1.65;margin:0;';
+  userText.textContent = query;
+  userBubble.appendChild(userText);
+  container.appendChild(userBubble);
+
+  const lid = 'ld'+Date.now();
+  const loaderEl = document.createElement('div');
+  loaderEl.id = lid;
+  loaderEl.style.cssText = 'display:flex;gap:8px;align-items:center;margin-bottom:16px;';
+  loaderEl.innerHTML = '<div style="width:26px;height:26px;border-radius:50%;background:#1C2040;border:0.5px solid rgba(123,156,255,0.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="6" r="4.5" stroke="#7B9CFF" stroke-width="1.2"/><path d="M4 6h4M6 4v4" stroke="#7B9CFF" stroke-width="1.2" stroke-linecap="round"/></svg></div><p style="font-size:12px;color:rgba(255,255,255,0.4);margin:0;">동선 생성 중...</p>';
+  container.appendChild(loaderEl);
+  container.scrollTop = container.scrollHeight;
+
+  try {
+    const isMultiDay = /\d박\s*\d일|\d일\s*일정/i.test(query);
+
+    // Step 1: AI로 검색 쿼리 최적화 + 장소 목록 생성
+    const areaHint = Object.keys(TOKYO_AREAS).find(k => query.includes(k)) || '';
+    const promptText = isMultiDay
+      ? `도쿄 여행 요청: "${query}"\n실제 구글맵에 존재하는 장소만 추천. 장소명은 구글맵에서 검색 가능한 정확한 영문명. 한국어 설명/리뷰만. 한자 금지. 순수 JSON만(마크다운 없음):\n{"summary":"한국어 안내멘트","days":[{"day":1,"title":"지역/테마","schedule":[{"time":"09:00","name":"구글맵 영문 장소명","area":"정확한 지역명(예:Shinjuku)","desc":"한국어 설명","emoji":"이모지"}]}],"places":[{"name":"구글맵 영문 장소명","area":"정확한 지역명","review":"한국어 후기 2문장","emoji":"이모지","search_query":"place name + area + tokyo"}]}`
+      : `도쿄 ${areaHint} 관련 요청: "${query}"\n반드시 ${areaHint||'요청한 지역'} 내에 실제 존재하는 장소만 추천. 이치란/스타벅스 등 체인 절대 금지. 로컬 위주 5곳. 장소명은 구글맵에서 검색 가능한 정확한 영문명. 한국어 설명만. 한자 금지. 순수 JSON만(마크다운 없음):\n{"summary":"한국어 안내멘트","places":[{"name":"구글맵 영문 장소명","area":"정확한 지역명(예:Shinjuku)","review":"한국어 후기 2문장","emoji":"이모지","search_query":"exact place name + area + tokyo japan"}]}`;
+
+    const raw = await callGroq(promptText, 3000);
+    const lel = document.getElementById(lid); if(lel) lel.remove();
+    let replyObj = {};
+    try { replyObj = cleanObj(JSON.parse(raw.replace(/```json|```/g,'').trim())); } catch(e) {}
+
+    const bubble = document.createElement('div');
+    bubble.style.cssText = 'display:flex;gap:8px;align-items:flex-start;margin-bottom:16px;';
+    const icon = document.createElement('div');
+    icon.style.cssText = 'width:26px;height:26px;border-radius:50%;background:#1C2040;border:0.5px solid rgba(123,156,255,0.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;';
+    icon.innerHTML = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="6" r="4.5" stroke="#7B9CFF" stroke-width="1.2"/><path d="M4 6h4M6 4v4" stroke="#7B9CFF" stroke-width="1.2" stroke-linecap="round"/></svg>';
+    const right = document.createElement('div');
+    right.style.cssText = 'flex:1;';
+    const summaryBox = document.createElement('div');
+    summaryBox.style.cssText = 'background:rgba(123,156,255,0.06);border:0.5px solid rgba(123,156,255,0.12);border-radius:4px 16px 16px 16px;padding:11px 14px;margin-bottom:8px;';
+    const summaryP = document.createElement('p');
+    summaryP.style.cssText = 'font-size:12px;color:rgba(232,234,240,0.7);line-height:1.65;margin:0;';
+    summaryP.textContent = replyObj.summary || '';
+    summaryBox.appendChild(summaryP);
+    right.appendChild(summaryBox);
+    bubble.appendChild(icon);
+    bubble.appendChild(right);
+    container.appendChild(bubble);
+
+    // 다박 타임라인
+    if (isMultiDay && replyObj.days) {
+      replyObj.days.forEach(day => {
+        const dayEl = document.createElement('div');
+        dayEl.style.cssText = 'background:#161b22;border:0.5px solid rgba(255,255,255,0.06);border-radius:16px;overflow:hidden;margin-bottom:12px;';
+        let h = '<div style="padding:10px 14px 6px;display:flex;align-items:center;gap:8px;border-bottom:0.5px solid rgba(255,255,255,0.05);"><div style="width:22px;height:22px;border-radius:7px;background:#1C2040;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#7B9CFF;">'+day.day+'</div><span style="font-size:13px;font-weight:600;color:#E8EAF0;">'+(day.title||day.day+'일차')+'</span></div>';
+        (day.schedule||[]).forEach(s => {
+          h += '<div style="display:flex;gap:10px;padding:9px 14px;border-bottom:0.5px solid rgba(255,255,255,0.03);"><span style="font-size:11px;font-weight:600;color:rgba(232,234,240,0.28);min-width:40px;padding-top:1px;">'+(s.time||'')+'</span><div><p style="font-size:12px;color:#E8EAF0;margin:0 0 2px;">'+(s.emoji||'')+'&nbsp;'+s.name+'</p><p style="font-size:10px;color:rgba(232,234,240,0.35);margin:0;">'+(s.area||'')+' '+(s.desc?'· '+s.desc:'')+'</p></div></div>';
+        });
+        dayEl.innerHTML = h;
+        right.appendChild(dayEl);
+      });
+    }
+
+    // 장소 카드
+    const places = replyObj.places || [];
+    if (places.length > 0) {
+      if (isMultiDay) {
+        const lbl = document.createElement('p');
+        lbl.style.cssText = 'font-size:11px;font-weight:600;color:rgba(255,255,255,0.4);margin:8px 0 8px 2px;';
+        lbl.textContent = '📍 동선 내 장소 상세';
+        right.appendChild(lbl);
+      }
+      places.forEach((p, idx) => {
+        const cid = 'pc-'+Date.now()+'-'+idx;
+        const card = document.createElement('div');
+        card.id = cid;
+        card.style.cssText = 'background:#161b22;border:0.5px solid rgba(255,255,255,0.08);border-radius:16px;overflow:hidden;margin-bottom:12px;';
+        card.innerHTML = '<div style="padding:14px;display:flex;gap:8px;align-items:center;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><p style="font-size:12px;color:rgba(255,255,255,0.4);margin:0;">'+p.name+' 정보 로딩 중...</p></div>';
+        right.appendChild(card);
+        fetchPlaceRichData(cid, p);
+      });
+    }
+  } catch(e) {
+    const lel2 = document.getElementById(lid); if(lel2) lel2.remove();
+    const errP = document.createElement('p');
+    errP.style.cssText = 'font-size:12px;color:#ff5252;margin-left:34px;';
+    errP.textContent = 'AI 연결 오류: '+e.message;
+    container.appendChild(errP);
+  }
+  container.scrollTop = container.scrollHeight;
+}
+
+// 장소 카드 렌더링 (Places API)
+// Places API로 장소 상세 정보 + 리뷰 가져오기
+function getPlaceDetails(placeId, callback) {
+  waitForMaps(function() {
+    const svc = new google.maps.places.PlacesService(document.createElement('div'));
+    svc.getDetails({
+      placeId: placeId,
+      fields: ['name','rating','user_ratings_total','photos','geometry',
+               'opening_hours','price_level','vicinity','reviews','formatted_phone_number','website']
+    }, function(place, status) {
+      callback(status === google.maps.places.PlacesServiceStatus.OK ? place : null);
+    });
+  });
+}
+
+// 장소 카드 렌더링
+function fetchPlaceRichData(containerId, placeObj) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  const areaCoords = getAreaCoords(placeObj.area || '') || getAreaCoords(placeObj.search_query || '');
+  const searchQ = (placeObj.search_query || placeObj.name) + ' ' + (placeObj.area || '') + ' tokyo';
+  const googleUrl = 'https://www.google.com/maps/search/' + encodeURIComponent(searchQ);
+
+  waitForMaps(function() {
+    const svc = new google.maps.places.PlacesService(document.createElement('div'));
+    // nearbySearch로 좌표 기반 검색 (정확도 높음)
+    const doSearch = (coords) => {
+      if (coords) {
+        svc.nearbySearch({
+          location: new google.maps.LatLng(coords.lat, coords.lng),
+          radius: 1500,
+          keyword: searchQ
+        }, function(results, status) {
+          if (status === google.maps.places.PlacesServiceStatus.OK && results && results.length > 0) {
+            svc.getDetails({
+              placeId: results[0].place_id,
+              fields: ['name','rating','user_ratings_total','photos','geometry','opening_hours','price_level','vicinity','reviews']
+            }, function(detail, dStatus) {
+              const place = dStatus === google.maps.places.PlacesServiceStatus.OK ? detail : results[0];
+              renderPlaceCard(containerId, placeObj, place, results[0].place_id, googleUrl);
+            });
+          } else {
+            // fallback: textSearch
+            svc.textSearch({ query: searchQ }, function(r2, s2) {
+              if (s2 === google.maps.places.PlacesServiceStatus.OK && r2 && r2.length > 0) {
+                svc.getDetails({
+                  placeId: r2[0].place_id,
+                  fields: ['name','rating','user_ratings_total','photos','geometry','opening_hours','price_level','vicinity','reviews']
+                }, function(detail, dStatus) {
+                  renderPlaceCard(containerId, placeObj, dStatus === google.maps.places.PlacesServiceStatus.OK ? detail : r2[0], r2[0].place_id, googleUrl);
+                });
+              } else {
+                renderPlaceCard(containerId, placeObj, null, null, googleUrl);
+              }
+            });
+          }
+        });
+      } else {
+        svc.textSearch({ query: searchQ }, function(results, status) {
+          if (status === google.maps.places.PlacesServiceStatus.OK && results && results.length > 0) {
+            svc.getDetails({
+              placeId: results[0].place_id,
+              fields: ['name','rating','user_ratings_total','photos','geometry','opening_hours','price_level','vicinity','reviews']
+            }, function(detail, dStatus) {
+              renderPlaceCard(containerId, placeObj, dStatus === google.maps.places.PlacesServiceStatus.OK ? detail : results[0], results[0].place_id, googleUrl);
+            });
+          } else {
+            renderPlaceCard(containerId, placeObj, null, null, googleUrl);
+          }
+        });
+      }
+    };
+    doSearch(areaCoords);
+  });
+}
+
+function renderPlaceCard(containerId, placeObj, place, placeId, googleUrl) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  const photos = place && place.photos ? place.photos : [];
+  const finalPhoto = photos.length > 0 ? photos[0].getUrl({maxWidth: 600}) : null;
+  const rating = place ? place.rating : (placeObj.rating || '');
+  const ratingCount = place && place.user_ratings_total ? '(' + place.user_ratings_total.toLocaleString() + '개)' : '';
+  const isOpen = place && place.opening_hours ? (place.opening_hours.isOpen() ? '영업 중 🟢' : '영업 종료 🔴') : '';
+  const displayName = (place && place.name) || placeObj.name;
+  const vicinity = (place && place.vicinity) || placeObj.area || '';
+
+  const wrap = document.createElement('div');
+
+  const photoDiv = document.createElement('div');
+  photoDiv.style.cssText = 'width:100%;height:150px;background:#1C2040 center/cover no-repeat;position:relative;';
+  if (finalPhoto) photoDiv.style.backgroundImage = 'url(' + finalPhoto + ')';
+  else photoDiv.innerHTML = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:40px;">' + (placeObj.emoji||'📍') + '</div>';
+
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:absolute;inset:0;background:linear-gradient(transparent 35%,rgba(0,0,0,0.88));';
+
+  const nameRow = document.createElement('div');
+  nameRow.style.cssText = 'position:absolute;bottom:0;left:0;right:0;padding:12px 14px;';
+  nameRow.innerHTML = '<p style="font-size:15px;font-weight:700;color:#fff;margin:0 0 3px;">' + (placeObj.emoji||'📍') + ' ' + displayName + '</p>' +
+    '<div style="display:flex;align-items:center;gap:6px;"><span style="font-size:11px;color:rgba(255,255,255,0.6);">' + vicinity + '</span>' +
+    (isOpen ? '<span style="font-size:10px;color:rgba(255,255,255,0.7);">· ' + isOpen + '</span>' : '') + '</div>';
+
+  const ratingBadge = document.createElement('div');
+  ratingBadge.style.cssText = 'position:absolute;top:10px;right:10px;background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);padding:5px 9px;border-radius:10px;display:flex;align-items:center;gap:4px;border:0.5px solid rgba(74,222,128,0.4);';
+  ratingBadge.innerHTML = '<span style="font-size:12px;font-weight:800;color:#4ADE80;">★ ' + (rating||'') + '</span>' +
+    (ratingCount ? '<span style="font-size:9px;color:rgba(255,255,255,0.5);">' + ratingCount + '</span>' : '');
+
+  overlay.appendChild(nameRow);
+  photoDiv.appendChild(overlay);
+  if (rating) photoDiv.appendChild(ratingBadge);
+
+  const body = document.createElement('div');
+  body.style.cssText = 'padding:12px 16px 14px;';
+  const reviewP = document.createElement('p');
+  reviewP.style.cssText = 'font-size:12px;color:rgba(232,234,240,0.8);line-height:1.6;margin:0 0 12px;';
+  reviewP.textContent = '"' + (placeObj.review||'') + '"';
+  body.appendChild(reviewP);
+
+  const btn1 = document.createElement('button');
+  btn1.textContent = '자세한 정보 보기 ➔';
+  btn1.style.cssText = 'width:100%;background:rgba(123,156,255,0.1);border:0.5px solid rgba(123,156,255,0.2);border-radius:10px;padding:10px;color:#7B9CFF;font-size:12px;font-weight:700;cursor:pointer;margin-bottom:8px;display:block;';
+  btn1.addEventListener('click', function() { openPlaceDetails(placeObj, place, placeId); });
+
+  const btn2 = document.createElement('button');
+  btn2.textContent = '🔍 구글 맵에서 보기';
+  btn2.style.cssText = 'width:100%;background:rgba(255,255,255,0.04);border:0.5px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px;color:rgba(255,255,255,0.5);font-size:12px;font-weight:600;cursor:pointer;display:block;';
+  btn2.addEventListener('click', function() { window.open('https://www.google.com/maps/place/?q=place_id:' + (placeId||''), '_blank'); });
+
+  body.appendChild(btn1);
+  body.appendChild(btn2);
+  wrap.appendChild(photoDiv);
+  wrap.appendChild(body);
+  container.replaceChildren(wrap);
+}
+
+
+// ── 탐험 탭: 인기 장소 로드 ──
+const EXPLORE_TYPE_LABEL = {
+  tourist_attraction: '관광지',
+  restaurant: '맛집',
+  shopping_mall: '쇼핑',
+  lodging: '숙소'
+};
+
+function selectExploreChip(el, type, label) {
+  document.querySelectorAll('.chips .chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  loadExplorePOIs(type, label);
+}
+
+function loadExplorePOIs(type, label) {
+  const list = document.getElementById('explore-poi-list');
+  const titleEl = document.getElementById('explore-section-title');
+  if (!list) return;
+  if (titleEl) titleEl.textContent = label || '인기 장소';
+  list.innerHTML = '<div style="padding:32px 0;text-align:center;color:#8e8e93;font-size:13px;">장소 불러오는 중...</div>';
+
+  const TOKYO = new google.maps.LatLng(35.6762, 139.6503);
+  const svc = new google.maps.places.PlacesService(document.createElement('div'));
+
+  svc.nearbySearch({
+    location: TOKYO,
+    radius: 8000,
+    type: type,
+    rankBy: undefined,    // radius 쓸 때 rankBy 없음
+  }, function(results, status) {
+    if (status !== google.maps.places.PlacesServiceStatus.OK || !results || results.length === 0) {
+      list.innerHTML = '<div style="padding:32px 0;text-align:center;color:#8e8e93;font-size:13px;">장소를 불러올 수 없습니다.</div>';
+      return;
+    }
+    // user_ratings_total 기준 상위 8개
+    const sorted = results
+      .filter(p => p.user_ratings_total)
+      .sort((a, b) => (b.user_ratings_total || 0) - (a.user_ratings_total || 0))
+      .slice(0, 8);
+
+    list.innerHTML = '';
+    sorted.forEach((place, idx) => {
+      const card = buildExplorePOICard(place, idx + 1, type);
+      list.appendChild(card);
+    });
+  });
+}
+
+function buildExplorePOICard(place, rank, type) {
+  const photoUrl = (place.photos && place.photos.length > 0)
+    ? place.photos[0].getUrl({ maxWidth: 200 })
+    : null;
+
+  const rating = place.rating ? '★ ' + place.rating.toFixed(1) : '';
+  const ratingCount = place.user_ratings_total
+    ? ' (' + place.user_ratings_total.toLocaleString() + '명)' : '';
+  const vicinity = place.vicinity ? place.vicinity.split(',').slice(-2).join(',').trim() : '';
+  const typeLabel = EXPLORE_TYPE_LABEL[type] || '명소';
+
+  const card = document.createElement('div');
+  card.className = 'poi-card';
+  card.onclick = () => openExplorePlaceDetail(place);
+
+  const thumb = document.createElement('div');
+  thumb.className = 'poi-thumb';
+  if (photoUrl) {
+    thumb.style.backgroundImage = 'url(' + photoUrl + ')';
+  } else {
+    thumb.textContent = type === 'restaurant' ? '🍽️' : type === 'shopping_mall' ? '🛍️' : type === 'lodging' ? '🏨' : '🏛️';
+  }
+  const rankBadge = document.createElement('div');
+  rankBadge.className = 'poi-thumb-rank';
+  rankBadge.textContent = '#' + rank;
+  thumb.appendChild(rankBadge);
+
+  const info = document.createElement('div');
+  info.className = 'poi-info';
+  info.innerHTML =
+    '<div class="poi-name">' + (place.name || '') + '</div>' +
+    '<div class="poi-meta">' + typeLabel + (vicinity ? ' · ' + vicinity : '') + '</div>' +
+    (rating ? '<div class="poi-rating">' + rating + '<span style="font-size:10px;color:#8e8e93;font-weight:400;">' + ratingCount + '</span></div>' : '') +
+    (place.opening_hours != null ? '<div class="poi-tag" style="' + (place.opening_hours.open_now ? 'background:#e8f9ef;color:#16a34a;' : 'background:#fde8e8;color:#dc2626;') + '">' + (place.opening_hours.open_now ? '영업 중' : '영업 종료') + '</div>' : '');
+
+  card.appendChild(thumb);
+  card.appendChild(info);
+  return card;
+}
+
+function openExplorePlaceDetail(place) {
+  const placeId = place.place_id;
+  const googleUrl = 'https://www.google.com/maps/place/?q=place_id:' + placeId;
+  const modal = document.getElementById('place-modal');
+  const titleEl = document.getElementById('place-modal-title');
+  const contentEl = document.getElementById('place-modal-content');
+  if (!modal) return;
+
+  modal.style.display = 'flex';
+  titleEl.innerText = place.name || '';
+  contentEl.innerHTML = '<div style="display:flex;justify-content:center;align-items:center;padding:60px 0;flex-direction:column;gap:12px;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><p style="color:rgba(255,255,255,0.4);font-size:12px;margin:0;">정보 불러오는 중...</p></div>';
+
+  waitForMaps(() => {
+    const svc = new google.maps.places.PlacesService(document.createElement('div'));
+    svc.getDetails({
+      placeId: placeId,
+      fields: ['name','rating','user_ratings_total','photos','opening_hours','price_level','vicinity','reviews','website','formatted_phone_number','editorial_summary']
+    }, function(detail, status) {
+      const p = status === google.maps.places.PlacesServiceStatus.OK ? detail : place;
+      renderExplorePlaceModal(contentEl, p, googleUrl);
+    });
+  });
+}
+
+function renderExplorePlaceModal(contentEl, place, googleUrl) {
+  const photos = place.photos || [];
+  const mainPhoto = photos.length > 0 ? photos[0].getUrl({ maxWidth: 800 }) : null;
+  const subPhotos = photos.slice(1, 4).map(ph => ph.getUrl({ maxWidth: 400 }));
+
+  let html = '';
+  // 메인 사진
+  if (mainPhoto) {
+    html += '<div style="width:100%;height:200px;background:url(' + mainPhoto + ') center/cover no-repeat;border-radius:14px;margin-bottom:12px;"></div>';
+  }
+  // 서브 사진 행
+  if (subPhotos.length) {
+    html += '<div style="display:flex;gap:6px;margin-bottom:16px;">';
+    subPhotos.forEach(u => {
+      html += '<div style="flex:1;height:76px;background:url(' + u + ') center/cover no-repeat;border-radius:10px;"></div>';
+    });
+    html += '</div>';
+  }
+  // 기본 정보
+  const rating = place.rating ? '★ ' + place.rating.toFixed(1) : '';
+  const ratingCount = place.user_ratings_total ? place.user_ratings_total.toLocaleString() + '개 리뷰' : '';
+
+  // open_now(nearbySearch) 또는 isOpen()(getDetails) 둘 다 대응
+  let openNow = null;
+  if (place.opening_hours) {
+    if (typeof place.opening_hours.isOpen === 'function') {
+      try { openNow = place.opening_hours.isOpen(); } catch(e) { openNow = place.opening_hours.open_now ?? null; }
+    } else {
+      openNow = place.opening_hours.open_now ?? null;
+    }
+  }
+  const isOpenStr = openNow === true ? '🟢 영업 중' : openNow === false ? '🔴 영업 종료' : '';
+
+  html += '<div style="background:#161b22;border-radius:14px;padding:14px 16px;margin-bottom:12px;">';
+  if (rating) html += '<div style="font-size:18px;font-weight:700;color:#f59e0b;margin-bottom:6px;">' + rating + ' <span style="font-size:12px;color:rgba(255,255,255,0.4);font-weight:400;">' + ratingCount + '</span></div>';
+  if (place.vicinity) html += '<div style="font-size:12px;color:rgba(255,255,255,0.5);margin-bottom:8px;">📍 ' + place.vicinity + '</div>';
+  if (isOpenStr) html += '<div style="font-size:13px;font-weight:600;color:rgba(255,255,255,0.85);margin-bottom:' + (place.opening_hours && place.opening_hours.weekday_text ? '10' : '0') + 'px;">' + isOpenStr + '</div>';
+
+  // 요일별 영업 시간
+  if (place.opening_hours && place.opening_hours.weekday_text && place.opening_hours.weekday_text.length) {
+    const dayNames = ['일요일','월요일','화요일','수요일','목요일','금요일','토요일'];
+    const todayIdx = new Date().getDay(); // 0=일
+    // weekday_text는 월~일 순 (인덱스 0=월)
+    html += '<div style="display:flex;flex-direction:column;gap:4px;">';
+    place.opening_hours.weekday_text.forEach((text, i) => {
+      // i: 0=월,1=화,...,6=일 → 실제 요일: (i+1)%7
+      const isToday = ((i + 1) % 7) === todayIdx;
+      html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;' +
+        (isToday ? 'border-radius:6px;' : '') + '">' +
+        '<span style="font-size:11px;' + (isToday ? 'color:#fff;font-weight:700;' : 'color:rgba(255,255,255,0.35);') + '">' +
+        text.split(':')[0] + '</span>' +
+        '<span style="font-size:11px;' + (isToday ? 'color:#60a5fa;font-weight:700;' : 'color:rgba(255,255,255,0.4);') + '">' +
+        text.split(/:\s(.+)/)[1] + '</span>' +
+        '</div>';
+    });
+    html += '</div>';
+  }
+  html += '</div>';
+
+  // 편집 요약
+  if (place.editorial_summary && place.editorial_summary.overview) {
+    html += '<div style="background:#161b22;border-radius:14px;padding:14px 16px;margin-bottom:12px;"><p style="font-size:12px;color:rgba(255,255,255,0.7);line-height:1.7;margin:0;">' + place.editorial_summary.overview + '</p></div>';
+  }
+
+  // 리뷰
+  const reviews = (place.reviews || []).slice(0, 3);
+  if (reviews.length) {
+    html += '<p style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.35);letter-spacing:1px;margin:0 0 8px;">REVIEWS</p>';
+    reviews.forEach(r => {
+      html += '<div style="background:#161b22;border-radius:14px;padding:12px 14px;margin-bottom:8px;">' +
+        '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">' +
+        '<div style="width:28px;height:28px;border-radius:50%;background:#1C2040;overflow:hidden;">' +
+        (r.profile_photo_url ? '<img src="' + r.profile_photo_url + '" style="width:100%;height:100%;object-fit:cover;">' : '') + '</div>' +
+        '<div><div style="font-size:12px;font-weight:600;color:#E8EAF0;">' + (r.author_name || '') + '</div>' +
+        '<div style="font-size:10px;color:#f59e0b;">★ ' + (r.rating || '') + '</div></div></div>' +
+        '<p style="font-size:11.5px;color:rgba(255,255,255,0.6);line-height:1.6;margin:0;">' + (r.text || '').slice(0, 160) + (r.text && r.text.length > 160 ? '...' : '') + '</p></div>';
+    });
+  }
+
+  // 구글맵 버튼
+  html += '<button onclick="window.open(\'' + googleUrl + '\',\'_blank\')" style="width:100%;background:#4B6EFF;border:none;border-radius:14px;padding:14px;color:#fff;font-size:14px;font-weight:700;cursor:pointer;margin-top:4px;">🗺 구글 맵에서 보기</button>';
+
+  contentEl.innerHTML = html;
+}
+
+function closePlaceDetails() {
+  document.getElementById('place-modal').style.display = 'none';
+}
+
+
+async function openPlaceDetails(placeObj, googlePlace, placeId) {
+  document.getElementById('place-modal').style.display = 'flex';
+  document.getElementById('place-modal-title').innerText = (googlePlace && googlePlace.name) || placeObj.name;
+  const contentEl = document.getElementById('place-modal-content');
+  const googleMapsUrl = 'https://www.google.com/maps/place/?q=place_id:' + (placeId||'');
+
+  contentEl.innerHTML = '<div style="display:flex;justify-content:center;align-items:center;padding:60px 0;flex-direction:column;gap:12px;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><p style="color:rgba(255,255,255,0.4);font-size:12px;margin:0;">정보 불러오는 중...</p></div>';
+
+  // Places 상세정보 (리뷰 포함)
+  let place = googlePlace;
+  if (placeId && (!place || !place.reviews)) {
+    await new Promise(resolve => getPlaceDetails(placeId, p => { if(p) place = p; resolve(); }));
+  }
+
+  const photos = place && place.photos ? place.photos : [];
+  const mainPhoto = photos.length > 0 ? photos[0].getUrl({maxWidth:800}) : null;
+  const extraPhotos = photos.slice(1,5).map(p => p.getUrl({maxWidth:400}));
+
+  const rating = place ? place.rating : (placeObj.rating||'');
+  const ratingCount = place && place.user_ratings_total ? place.user_ratings_total.toLocaleString()+'개 리뷰' : '';
+  const isOpen = place && place.opening_hours ? (place.opening_hours.isOpen()?'영업 중':'영업 종료') : '';
+  const isOpenColor = isOpen==='영업 중' ? '#4ADE80' : '#ff5252';
+  const displayName = (place && place.name) || placeObj.name;
+  const vicinity = (place && place.vicinity) || placeObj.area || '';
+
+  // 구글맵 리뷰
+  const googleReviews = place && place.reviews ? place.reviews.slice(0,3) : [];
+
+  // Groq로 한국어 설명 생성
+  let info = { description: '', hours: '', price: '', tips: '' };
+  try {
+    const hoursText = place && place.opening_hours && place.opening_hours.weekday_text
+      ? place.opening_hours.weekday_text.join(', ') : '';
+    const priceLevel = place && place.price_level
+      ? ['무료','저렴 (¥)','보통 (¥¥)','비쌈 (¥¥¥)','매우 비쌈 (¥¥¥¥)'][place.price_level] : '';
+    const prompt = '도쿄 "' + displayName + '" (' + vicinity + ') 장소 설명. 맛집이면 메뉴/분위기, 관광지면 특징. 한국어만. 한자 금지. 순수 JSON: {"description":"3문장 설명","tips":"방문 팁 1가지"}';
+    const raw = await callGroq(prompt, 300);
+    const parsed = JSON.parse(raw.replace(/```json|```/g,'').trim());
+    info.description = cleanText(parsed.description || '');
+    info.tips = cleanText(parsed.tips || '');
+    info.hours = hoursText || '정보 없음';
+    info.price = priceLevel || '정보 없음';
+  } catch(e) {}
+
+  const root = document.createElement('div');
+
+  // 메인 사진
+  const photoEl = document.createElement('div');
+  photoEl.style.cssText = 'width:100%;height:220px;background:#1C2040 center/cover no-repeat;border-radius:0 0 20px 20px;margin-bottom:16px;position:relative;';
+  if (mainPhoto) photoEl.style.backgroundImage = 'url(' + mainPhoto + ')';
+  else photoEl.innerHTML = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:60px;">' + (placeObj.emoji||'📍') + '</div>';
+
+  if (extraPhotos.length > 0) {
+    const gallery = document.createElement('div');
+    gallery.style.cssText = 'position:absolute;bottom:10px;right:10px;display:flex;gap:4px;';
+    extraPhotos.slice(0,3).forEach(url => {
+      const thumb = document.createElement('div');
+      thumb.style.cssText = 'width:44px;height:44px;border-radius:8px;background:url("'+url+'") center/cover;border:1.5px solid rgba(255,255,255,0.3);cursor:pointer;';
+      thumb.addEventListener('click', () => { photoEl.style.backgroundImage = 'url("'+url+'")'; });
+      gallery.appendChild(thumb);
+    });
+    photoEl.appendChild(gallery);
+  }
+  root.appendChild(photoEl);
+
+  const inner = document.createElement('div');
+  inner.style.cssText = 'padding:0 20px;';
+
+  inner.innerHTML =
+    '<div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:14px;">' +
+    '<span style="font-size:28px;">' + (placeObj.emoji||'📍') + '</span>' +
+    '<div style="flex:1;"><p style="font-size:18px;font-weight:700;color:#E8EAF0;margin:0;">' + displayName + '</p>' +
+    '<p style="font-size:12px;color:rgba(232,234,240,0.4);margin:2px 0;">' + vicinity + '</p>' +
+    (isOpen ? '<p style="font-size:11px;color:' + isOpenColor + ';margin:0;">' + isOpen + '</p>' : '') + '</div>' +
+    (rating ? '<div style="text-align:center;background:rgba(74,222,128,0.1);padding:8px 12px;border-radius:12px;border:0.5px solid rgba(74,222,128,0.3);">' +
+    '<p style="font-size:20px;font-weight:800;color:#4ADE80;margin:0;">★ ' + rating + '</p>' +
+    (ratingCount ? '<p style="font-size:9px;color:rgba(255,255,255,0.4);margin:2px 0 0;">구글 ' + ratingCount + '</p>' : '') + '</div>' : '') + '</div>' +
+    (info.description ? '<div style="background:#161b22;border-radius:16px;padding:16px;margin-bottom:10px;border:0.5px solid rgba(255,255,255,0.06);">' +
+    '<p style="font-size:10px;font-weight:700;color:rgba(123,156,255,0.5);letter-spacing:1px;margin:0 0 8px;">상세 설명</p>' +
+    '<p style="font-size:13px;color:rgba(232,234,240,0.85);line-height:1.7;margin:0;">' + info.description + '</p></div>' : '') +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">' +
+    '<div style="background:#161b22;border-radius:12px;padding:12px;border:0.5px solid rgba(255,255,255,0.06);"><p style="font-size:10px;color:rgba(255,255,255,0.35);margin:0 0 4px;">⏰ 운영시간</p><p style="font-size:11px;color:#E8EAF0;margin:0;">' + info.hours + '</p></div>' +
+    '<div style="background:#161b22;border-radius:12px;padding:12px;border:0.5px solid rgba(255,255,255,0.06);"><p style="font-size:10px;color:rgba(255,255,255,0.35);margin:0 0 4px;">💰 가격</p><p style="font-size:12px;color:#E8EAF0;margin:0;">' + info.price + '</p></div></div>' +
+    (info.tips ? '<div style="background:rgba(74,222,128,0.05);border:0.5px solid rgba(74,222,128,0.2);border-radius:12px;padding:12px;margin-bottom:12px;">' +
+    '<p style="font-size:10px;font-weight:700;color:#4ADE80;margin:0 0 4px;">💡 방문 팁</p>' +
+    '<p style="font-size:12px;color:rgba(232,234,240,0.8);margin:0;line-height:1.6;">' + info.tips + '</p></div>' : '');
+
+  // 구글맵 실제 리뷰
+  if (googleReviews.length > 0) {
+    inner.innerHTML += '<p style="font-size:10px;font-weight:700;color:rgba(123,156,255,0.5);letter-spacing:1px;margin:0 0 8px;">💬 구글맵 실제 리뷰</p>';
+    googleReviews.forEach(r => {
+      const stars = '★'.repeat(r.rating||5) + '☆'.repeat(5-(r.rating||5));
+      inner.innerHTML +=
+        '<div style="background:#1a1f2e;border-radius:12px;padding:12px;margin-bottom:8px;border:0.5px solid rgba(255,255,255,0.06);">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
+        '<span style="font-size:12px;font-weight:600;color:#E8EAF0;">' + (r.author_name||'') + '</span>' +
+        '<span style="font-size:11px;color:#FFD60A;">' + '★'.repeat(r.rating||5) + '</span></div>' +
+        '<p style="font-size:11px;color:rgba(232,234,240,0.6);line-height:1.5;margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">' + (r.text||'') + '</p></div>';
+    });
+  }
+
+  // 지도
+  const mapId = 'gmap-' + Date.now();
+  inner.innerHTML += '<p style="font-size:10px;font-weight:700;color:rgba(255,255,255,0.4);letter-spacing:1px;margin:12px 0 8px;">📍 위치</p>' +
+    '<div id="' + mapId + '" style="width:100%;height:180px;border-radius:14px;overflow:hidden;margin-bottom:14px;background:#1C2040;"></div>';
+
+  root.appendChild(inner);
+
+  const googleBtn = document.createElement('button');
+  googleBtn.style.cssText = 'width:calc(100% - 40px);margin:0 20px 20px;background:linear-gradient(135deg,#4285f4,#34a853);border:none;border-radius:12px;padding:14px;color:#fff;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;';
+  googleBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="white"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>구글 맵에서 보기';
+  googleBtn.addEventListener('click', () => window.open(googleMapsUrl, '_blank'));
+  root.appendChild(googleBtn);
+
+  contentEl.replaceChildren(root);
+
+  setTimeout(() => {
+    const mapEl = document.getElementById(mapId);
+    if (!mapEl || typeof google === 'undefined') return;
+    const loc = place && place.geometry ? place.geometry.location : {lat:35.6762,lng:139.6503};
+    const map = new google.maps.Map(mapEl, {
+      center: loc, zoom: 16, mapTypeControl:false, streetViewControl:false, fullscreenControl:false,
+      styles:[
+        {elementType:'geometry',stylers:[{color:'#0d1117'}]},
+        {elementType:'labels.text.fill',stylers:[{color:'#746855'}]},
+        {featureType:'road',elementType:'geometry',stylers:[{color:'#1a1f2e'}]},
+        {featureType:'water',elementType:'geometry',stylers:[{color:'#0a1628'}]},
+        {featureType:'poi',stylers:[{visibility:'off'}]}
+      ]
+    });
+    new google.maps.Marker({position:loc, map, title:displayName,
+      icon:{path:google.maps.SymbolPath.CIRCLE,scale:10,fillColor:'#7B9CFF',fillOpacity:1,strokeColor:'#fff',strokeWeight:2}
+    });
+  }, 300);
+}
+
+</script>
